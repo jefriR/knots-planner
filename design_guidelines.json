@@ -1,0 +1,164 @@
+{
+  "project_name": "Knots Wedding Finance Management",
+  "design_philosophy": {
+    "name": "Luxury Minimalist",
+    "core_concept": "The Digital Invitation",
+    "visual_metaphor": "Heavy cream cardstock, gold foil stamping, and deep red velvet accents.",
+    "emotional_tone": "Trust, Elegance, Celebration, Organization",
+    "anti_patterns": [
+      "Generic SaaS Blue",
+      "Bootstrap default tables",
+      "Dense, cluttered data grids",
+      "Pure black (#000000) text"
+    ]
+  },
+  "theme": {
+    "mode": "light",
+    "colors": {
+      "palette": {
+        "cream": "#FDFBF6",
+        "imperial_red": "#8B0000",
+        "gold": "#D4AF37",
+        "soft_black": "#1A1A1A",
+        "warm_grey": "#E5E0D8",
+        "white": "#FFFFFF"
+      },
+      "semantic": {
+        "background": "#FDFBF6",
+        "foreground": "#1A1A1A",
+        "primary": "#8B0000",
+        "primary_foreground": "#FFFFFF",
+        "secondary": "#D4AF37",
+        "secondary_foreground": "#FFFFFF",
+        "card": "#FFFFFF",
+        "card_foreground": "#1A1A1A",
+        "popover": "#FFFFFF",
+        "popover_foreground": "#1A1A1A",
+        "muted": "#F5F0E6",
+        "muted_foreground": "#78716C",
+        "accent": "#F9F5EB",
+        "accent_foreground": "#8B0000",
+        "destructive": "#991B1B",
+        "destructive_foreground": "#FFFFFF",
+        "border": "#E5E0D8",
+        "input": "#E5E0D8",
+        "ring": "#D4AF37"
+      }
+    },
+    "typography": {
+      "fonts": {
+        "heading": {
+          "family": "Playfair Display",
+          "url": "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&display=swap",
+          "usage": "h1, h2, h3, .logo-text"
+        },
+        "body": {
+          "family": "Lato",
+          "url": "https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700&display=swap",
+          "usage": "p, span, div, input, button"
+        }
+      },
+      "styles": {
+        "h1": "font-heading text-4xl md:text-5xl font-bold text-primary tracking-tight",
+        "h2": "font-heading text-3xl font-semibold text-foreground tracking-normal",
+        "h3": "font-heading text-2xl font-medium text-foreground",
+        "body": "font-body text-base text-muted-foreground leading-relaxed",
+        "label": "font-body text-xs font-bold uppercase tracking-widest text-muted-foreground"
+      }
+    },
+    "spacing": {
+      "container_padding": "p-8 md:p-12 lg:p-16",
+      "element_gap": "gap-6",
+      "radius": {
+        "default": "0.375rem",
+        "card": "0.5rem",
+        "button": "0.25rem"
+      }
+    }
+  },
+  "components": {
+    "Button": {
+      "default": "bg-primary text-primary-foreground hover:bg-primary/90 font-body uppercase tracking-widest text-xs py-6 px-8 rounded-sm shadow-md transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5",
+      "secondary": "bg-transparent border border-secondary text-secondary hover:bg-secondary hover:text-white font-body uppercase tracking-widest text-xs py-6 px-8 rounded-sm transition-all duration-300",
+      "ghost": "hover:bg-accent hover:text-accent-foreground font-body text-sm"
+    },
+    "Card": {
+      "wrapper": "bg-white rounded-md border border-border/60 shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden",
+      "header": "p-6 border-b border-border/40 flex flex-col gap-2",
+      "content": "p-6",
+      "footer": "p-6 bg-muted/20 border-t border-border/40"
+    },
+    "Input": {
+      "base": "flex h-12 w-full rounded-sm border border-input bg-white px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+    },
+    "Badge": {
+      "base": "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+      "variants": {
+        "default": "border-transparent bg-primary text-primary-foreground hover:bg-primary/80",
+        "secondary": "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
+        "outline": "text-foreground"
+      }
+    }
+  },
+  "layout_strategies": {
+    "login_page": {
+      "structure": "grid grid-cols-1 md:grid-cols-2 h-screen w-full overflow-hidden",
+      "left_panel": "relative hidden md:flex flex-col justify-end p-12 bg-cover bg-center",
+      "right_panel": "flex flex-col justify-center items-center p-8 bg-background relative"
+    },
+    "dashboard": {
+      "wrapper": "flex h-screen overflow-hidden bg-background",
+      "sidebar": "hidden md:flex flex-col w-64 bg-white border-r border-border h-full",
+      "main": "flex-1 flex flex-col overflow-hidden relative",
+      "content": "flex-1 overflow-y-auto p-8 md:p-12 scroll-smooth"
+    }
+  },
+  "assets": {
+    "logo": {
+      "url": "https://customer-assets.emergentagent.com/job_6b5f0cdb-4099-4481-87d4-98ff0960a6dd/artifacts/s9y35ukc_knots-logo.png",
+      "alt": "Knots Wedding Organizer",
+      "style": "h-16 w-auto object-contain"
+    },
+    "hero_images": [
+      {
+        "url": "https://images.unsplash.com/photo-1650377509454-1a40a19c2484?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzV8MHwxfHNlYXJjaHw0fHxlbGVnYW50JTIwd2VkZGluZyUyMGNvdXBsZSUyMHBvcnRyYWl0JTIwbWluaW1hbGlzdHxlbnwwfHx8fDE3NzMyMjA2OTV8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Elegant couple in white, minimalist background",
+        "placement": "Login Page Hero"
+      }
+    ]
+  },
+  "visual_enhancers": {
+    "gradients": {
+      "gold_shimmer": "linear-gradient(45deg, #D4AF37 0%, #F3E5AB 50%, #D4AF37 100%)",
+      "red_velvet": "linear-gradient(to bottom right, #8B0000, #580000)"
+    },
+    "shadows": {
+      "luxury": "0 10px 30px -10px rgba(139, 0, 0, 0.1)",
+      "card_hover": "0 20px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01)"
+    },
+    "animations": {
+      "fade_in": "animate-in fade-in duration-700 ease-out",
+      "slide_up": "animate-in slide-in-from-bottom-8 duration-700 ease-out"
+    }
+  },
+  "instructions_to_main_agent": [
+    "1. INSTALL FONTS: Add the Google Fonts links to the <head> of index.html immediately.",
+    "2. SETUP TAILWIND: Update tailwind.config.js to include the custom colors (imperial_red, gold, cream) and font families (Playfair Display, Lato).",
+    "3. OVERRIDE SHADCN: Modify src/index.css root variables to match the 'semantic' color palette defined above.",
+    "4. NO DEFAULT BORDERS: Avoid default gray borders. Use 'border-border' which is mapped to a warm grey.",
+    "5. DATA-TESTID: Ensure every button, input, and card has a unique data-testid.",
+    "6. USE SONNER: For all notifications (success/error).",
+    "7. PDF EXPORT: This is a key requirement. Ensure the 'Print/Export' button is gold and prominent on the Finance Dashboard.",
+    "8. LUXURY FEELS: Use generous padding (p-8+). Do not crowd the UI."
+  ],
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": [
+    "Do not get biased or lean towards generic admin dashboards.",
+    "Every interaction needs micro-animations - hover states, transitions.",
+    "Use 2-3x more spacing than feels comfortable.",
+    "Subtle grain textures, noise overlays, custom cursors.",
+    "Main agent relies on these image URLs. Missing categories = placeholder text which is FORBIDDEN",
+    "Prioritize using pre-existing components from src/components/ui when applicable",
+    "Components MUST use named exports",
+    "Use sonner for toasts"
+  ]
+}
