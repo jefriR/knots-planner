@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { 
@@ -48,6 +48,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '../components/ui/alert-dialog';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '../components/ui/collapsible';
 import { 
   ArrowLeft, 
   Plus, 
@@ -63,7 +68,11 @@ import {
   Eye,
   Loader2,
   DollarSign,
-  Clock
+  Clock,
+  LayoutGrid,
+  Table as TableIcon,
+  ChevronDown,
+  ChevronRight
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -78,6 +87,18 @@ export const ProjectDetailPage = () => {
   const [subcategories, setSubcategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  
+  // View mode: 'card' or 'table'
+  const [viewMode, setViewMode] = useState('card');
+  
+  // Category filter for table view
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  
+  // Collapsible state for each category
+  const [expandedCategories, setExpandedCategories] = useState({});
+  
+  // All installments by budget item id
+  const [allInstallments, setAllInstallments] = useState({});
   
   // Budget Item Modal
   const [showItemModal, setShowItemModal] = useState(false);
@@ -127,6 +148,24 @@ export const ProjectDetailPage = () => {
       setProject(projectRes.data);
       setBudgetItems(itemsRes.data);
       setCategories(categoriesRes.data);
+      
+      // Initialize expanded state for all categories
+      const expanded = {};
+      categoriesRes.data.forEach(cat => {
+        expanded[cat.id] = true;
+      });
+      setExpandedCategories(expanded);
+      
+      // Fetch all installments for table view
+      const installmentPromises = itemsRes.data.map(item => 
+        getInstallments(item.id).then(res => ({ itemId: item.id, data: res.data }))
+      );
+      const installmentResults = await Promise.all(installmentPromises);
+      const installmentMap = {};
+      installmentResults.forEach(result => {
+        installmentMap[result.itemId] = result.data;
+      });
+      setAllInstallments(installmentMap);
     } catch (error) {
       toast.error('Failed to fetch project details');
       navigate('/projects');
@@ -336,6 +375,16 @@ export const ProjectDetailPage = () => {
     }).format(amount);
   };
 
+  const formatCurrencyShort = (amount) => {
+    if (amount >= 1000000) {
+      return `${(amount / 1000000).toFixed(1)}M`;
+    }
+    if (amount >= 1000) {
+      return `${(amount / 1000).toFixed(0)}K`;
+    }
+    return amount.toString();
+  };
+
   const formatDate = (dateStr) => {
     if (!dateStr) return '-';
     return new Date(dateStr).toLocaleDateString('id-ID', {
@@ -355,6 +404,41 @@ export const ProjectDetailPage = () => {
     return styles[status] || styles['Screening'];
   };
 
+  const toggleCategory = (categoryId) => {
+    setExpandedCategories(prev => ({
+      ...prev,
+      [categoryId]: !prev[categoryId]
+    }));
+  };
+
+  // Group items by category for table view
+  const itemsByCategory = useMemo(() => {
+    const grouped = {};
+    categories.forEach(cat => {
+      grouped[cat.id] = {
+        category: cat,
+        items: budgetItems.filter(item => item.category_id === cat.id)
+      };
+    });
+    return grouped;
+  }, [categories, budgetItems]);
+
+  // Filter categories for table view
+  const filteredCategories = useMemo(() => {
+    if (categoryFilter === 'all') return categories;
+    return categories.filter(cat => cat.id === categoryFilter);
+  }, [categories, categoryFilter]);
+
+  // Calculate progress for an item
+  const calculateProgress = (item) => {
+    if (!item.realization || item.realization === 0) return 0;
+    const itemInstallments = allInstallments[item.id] || [];
+    const totalPaid = itemInstallments
+      .filter(i => i.status === 'Paid')
+      .reduce((sum, i) => sum + i.amount, 0);
+    return Math.round((totalPaid / item.realization) * 100);
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-full">
@@ -370,7 +454,7 @@ export const ProjectDetailPage = () => {
   const totalPaid = budgetItems.reduce((sum, item) => sum + (item.total_paid || 0), 0);
 
   return (
-    <div data-testid="project-detail-page" className="space-y-8 animate-fade-in">
+    <div data-testid="project-detail-page" className="space-y-6 animate-fade-in">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
         <div className="flex items-start gap-4">
@@ -398,7 +482,7 @@ export const ProjectDetailPage = () => {
             </div>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
           <Button
             onClick={handleExportPDF}
             disabled={exporting}
@@ -426,133 +510,380 @@ export const ProjectDetailPage = () => {
       </div>
 
       {/* Budget Summary */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card className="card-luxury">
           <CardContent className="p-4">
             <p className="font-body text-xs uppercase tracking-widest text-muted-foreground">Target Budget</p>
-            <p className="font-heading text-xl font-bold mt-1">{formatCurrency(project.target_budget)}</p>
+            <p className="font-heading text-lg md:text-xl font-bold mt-1">{formatCurrency(project.target_budget)}</p>
           </CardContent>
         </Card>
         <Card className="card-luxury">
           <CardContent className="p-4">
             <p className="font-body text-xs uppercase tracking-widest text-muted-foreground">Estimated</p>
-            <p className="font-heading text-xl font-bold mt-1">{formatCurrency(totalEstimated)}</p>
+            <p className="font-heading text-lg md:text-xl font-bold mt-1">{formatCurrency(totalEstimated)}</p>
           </CardContent>
         </Card>
         <Card className="card-luxury">
           <CardContent className="p-4">
             <p className="font-body text-xs uppercase tracking-widest text-muted-foreground">Realization</p>
-            <p className="font-heading text-xl font-bold mt-1 text-imperial">{formatCurrency(totalRealized)}</p>
+            <p className="font-heading text-lg md:text-xl font-bold mt-1 text-imperial">{formatCurrency(totalRealized)}</p>
           </CardContent>
         </Card>
         <Card className="card-luxury">
           <CardContent className="p-4">
             <p className="font-body text-xs uppercase tracking-widest text-muted-foreground">Total Paid</p>
-            <p className="font-heading text-xl font-bold mt-1 text-green-600">{formatCurrency(totalPaid)}</p>
+            <p className="font-heading text-lg md:text-xl font-bold mt-1 text-green-600">{formatCurrency(totalPaid)}</p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Budget Items Grid */}
-      <div>
-        <h2 className="font-heading text-2xl font-semibold mb-6">Budget Items</h2>
-        
-        {budgetItems.length === 0 ? (
-          <Card className="card-luxury">
-            <CardContent className="p-12 text-center">
-              <DollarSign className="w-16 h-16 mx-auto text-muted-foreground/50 mb-4" />
-              <p className="font-body text-muted-foreground">No budget items yet</p>
-              {isLeader() && (
-                <Button 
-                  onClick={() => openItemModal()}
-                  className="mt-4 bg-imperial hover:bg-imperial/90"
-                >
-                  Add First Item
-                </Button>
-              )}
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {budgetItems.map((item) => (
-              <Card key={item.id} className="card-luxury" data-testid={`budget-item-${item.id}`}>
-                <CardHeader className="pb-2">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <CardTitle className="font-heading text-lg">{item.item_name}</CardTitle>
-                      <p className="font-body text-sm text-muted-foreground">{item.vendor_name || '-'}</p>
-                    </div>
-                    <Badge className={`${getStatusBadge(item.status)} border`}>
-                      {item.status}
-                    </Badge>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="text-xs text-muted-foreground font-body uppercase tracking-wide">
-                    {item.category_name} {item.subcategory_name && `/ ${item.subcategory_name}`}
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <div className="flex justify-between">
-                      <span className="font-body text-sm text-muted-foreground">Estimated</span>
-                      <span className="font-body text-sm font-medium">{formatCurrency(item.estimated_budget)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="font-body text-sm text-muted-foreground">Realization</span>
-                      <span className="font-body text-sm font-medium text-imperial">{formatCurrency(item.realization)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="font-body text-sm text-muted-foreground">Paid</span>
-                      <span className="font-body text-sm font-medium text-green-600">{formatCurrency(item.total_paid)}</span>
-                    </div>
-                  </div>
-
-                  {(item.timeline_start || item.timeline_end) && (
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Clock className="w-4 h-4" />
-                      <span>{formatDate(item.timeline_start)} - {formatDate(item.timeline_end)}</span>
-                    </div>
-                  )}
-
-                  <div className="flex gap-2 pt-2">
-                    <Button 
-                      variant="outline"
-                      size="sm"
-                      className="flex-1"
-                      onClick={() => openInstallmentModal(item)}
-                      data-testid={`installments-${item.id}`}
-                    >
-                      <CreditCard className="w-4 h-4 mr-1" />
-                      Installments
-                    </Button>
-                    {isLeader() && (
-                      <>
-                        <Button 
-                          variant="outline"
-                          size="icon"
-                          onClick={() => openItemModal(item)}
-                          data-testid={`edit-item-${item.id}`}
-                        >
-                          <Edit className="w-4 h-4" />
-                        </Button>
-                        <Button 
-                          variant="outline"
-                          size="icon"
-                          className="text-destructive hover:bg-destructive hover:text-white"
-                          onClick={() => setDeleteItemId(item.id)}
-                          data-testid={`delete-item-${item.id}`}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+      {/* View Toggle & Filters */}
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <h2 className="font-heading text-2xl font-semibold">Budget Items</h2>
+        <div className="flex items-center gap-2">
+          {/* View Mode Toggle */}
+          <div className="flex bg-white border border-warm-grey rounded-md p-1">
+            <Button
+              variant={viewMode === 'card' ? 'default' : 'ghost'}
+              size="sm"
+              onClick={() => setViewMode('card')}
+              className={viewMode === 'card' ? 'bg-imperial text-white' : ''}
+              data-testid="view-card-button"
+            >
+              <LayoutGrid className="w-4 h-4 mr-1" />
+              Card
+            </Button>
+            <Button
+              variant={viewMode === 'table' ? 'default' : 'ghost'}
+              size="sm"
+              onClick={() => setViewMode('table')}
+              className={viewMode === 'table' ? 'bg-imperial text-white' : ''}
+              data-testid="view-table-button"
+            >
+              <TableIcon className="w-4 h-4 mr-1" />
+              Table
+            </Button>
           </div>
-        )}
+        </div>
       </div>
+
+      {/* Category Filter for Table View */}
+      {viewMode === 'table' && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant={categoryFilter === 'all' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setCategoryFilter('all')}
+            className={categoryFilter === 'all' ? 'bg-[#1e3a5f] text-white' : ''}
+            data-testid="filter-all"
+          >
+            All
+          </Button>
+          {categories.map(cat => (
+            <Button
+              key={cat.id}
+              variant={categoryFilter === cat.id ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setCategoryFilter(cat.id)}
+              className={categoryFilter === cat.id ? 'bg-[#1e3a5f] text-white' : ''}
+              data-testid={`filter-${cat.name.toLowerCase()}`}
+            >
+              {cat.name}
+            </Button>
+          ))}
+        </div>
+      )}
+
+      {/* Budget Items Content */}
+      {budgetItems.length === 0 ? (
+        <Card className="card-luxury">
+          <CardContent className="p-12 text-center">
+            <DollarSign className="w-16 h-16 mx-auto text-muted-foreground/50 mb-4" />
+            <p className="font-body text-muted-foreground">No budget items yet</p>
+            {isLeader() && (
+              <Button 
+                onClick={() => openItemModal()}
+                className="mt-4 bg-imperial hover:bg-imperial/90"
+              >
+                Add First Item
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      ) : viewMode === 'card' ? (
+        /* Card View */
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {budgetItems.map((item) => (
+            <Card key={item.id} className="card-luxury" data-testid={`budget-item-${item.id}`}>
+              <CardHeader className="pb-2">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <CardTitle className="font-heading text-lg">{item.item_name}</CardTitle>
+                    <p className="font-body text-sm text-muted-foreground">{item.vendor_name || '-'}</p>
+                  </div>
+                  <Badge className={`${getStatusBadge(item.status)} border`}>
+                    {item.status}
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="text-xs text-muted-foreground font-body uppercase tracking-wide">
+                  {item.category_name} {item.subcategory_name && `/ ${item.subcategory_name}`}
+                </div>
+                
+                <div className="space-y-2">
+                  <div className="flex justify-between">
+                    <span className="font-body text-sm text-muted-foreground">Estimated</span>
+                    <span className="font-body text-sm font-medium">{formatCurrency(item.estimated_budget)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="font-body text-sm text-muted-foreground">Realization</span>
+                    <span className="font-body text-sm font-medium text-imperial">{formatCurrency(item.realization)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="font-body text-sm text-muted-foreground">Paid</span>
+                    <span className="font-body text-sm font-medium text-green-600">{formatCurrency(item.total_paid)}</span>
+                  </div>
+                </div>
+
+                {(item.timeline_start || item.timeline_end) && (
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Clock className="w-4 h-4" />
+                    <span>{formatDate(item.timeline_start)} - {formatDate(item.timeline_end)}</span>
+                  </div>
+                )}
+
+                <div className="flex gap-2 pt-2">
+                  <Button 
+                    variant="outline"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => openInstallmentModal(item)}
+                    data-testid={`installments-${item.id}`}
+                  >
+                    <CreditCard className="w-4 h-4 mr-1" />
+                    Installments
+                  </Button>
+                  {isLeader() && (
+                    <>
+                      <Button 
+                        variant="outline"
+                        size="icon"
+                        onClick={() => openItemModal(item)}
+                        data-testid={`edit-item-${item.id}`}
+                      >
+                        <Edit className="w-4 h-4" />
+                      </Button>
+                      <Button 
+                        variant="outline"
+                        size="icon"
+                        className="text-destructive hover:bg-destructive hover:text-white"
+                        onClick={() => setDeleteItemId(item.id)}
+                        data-testid={`delete-item-${item.id}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        /* Table View - Budget Breakdown */
+        <Card className="card-luxury overflow-hidden">
+          <div className="overflow-x-auto">
+            {/* Table Header */}
+            <div className="min-w-[1200px]">
+              <div className="grid grid-cols-12 bg-[#1e3a5f] text-white text-xs font-bold uppercase tracking-wider">
+                <div className="col-span-2 p-3 border-r border-[#2d4a6f]">Category / Detail</div>
+                <div className="col-span-1 p-3 border-r border-[#2d4a6f] text-center">Start Date</div>
+                <div className="col-span-1 p-3 border-r border-[#2d4a6f] text-center bg-[#6b5b95]">Status</div>
+                <div className="col-span-1 p-3 border-r border-[#2d4a6f] text-center bg-[#45b7aa]">Progress</div>
+                <div className="col-span-1 p-3 border-r border-[#2d4a6f]">Vendor</div>
+                <div className="col-span-1 p-3 border-r border-[#2d4a6f] text-center bg-[#c9a227]">Est. Cost</div>
+                <div className="col-span-1 p-3 border-r border-[#2d4a6f] text-center bg-[#c27ba0]">Agreed Cost</div>
+                <div className="col-span-1 p-3 border-r border-[#2d4a6f] text-center">DP</div>
+                <div className="col-span-1 p-3 border-r border-[#2d4a6f] text-center">Term 2</div>
+                <div className="col-span-1 p-3 border-r border-[#2d4a6f] text-center">Term 3</div>
+                <div className="col-span-1 p-3 text-center">Actions</div>
+              </div>
+
+              {/* Table Body - Grouped by Category */}
+              {filteredCategories.map(category => {
+                const categoryItems = itemsByCategory[category.id]?.items || [];
+                if (categoryItems.length === 0 && categoryFilter === 'all') return null;
+                
+                return (
+                  <Collapsible
+                    key={category.id}
+                    open={expandedCategories[category.id]}
+                    onOpenChange={() => toggleCategory(category.id)}
+                  >
+                    {/* Category Header */}
+                    <CollapsibleTrigger asChild>
+                      <div 
+                        className="grid grid-cols-12 bg-[#1e3a5f] text-white cursor-pointer hover:bg-[#2d4a6f] transition-colors"
+                        data-testid={`category-header-${category.id}`}
+                      >
+                        <div className="col-span-12 p-3 flex items-center gap-2">
+                          {expandedCategories[category.id] ? (
+                            <ChevronDown className="w-4 h-4" />
+                          ) : (
+                            <ChevronRight className="w-4 h-4" />
+                          )}
+                          <span className="font-bold uppercase">{category.name}</span>
+                          <span className="text-white/70 text-sm font-normal">{categoryItems.length} items</span>
+                        </div>
+                      </div>
+                    </CollapsibleTrigger>
+
+                    {/* Category Items */}
+                    <CollapsibleContent>
+                      {categoryItems.length === 0 ? (
+                        <div className="grid grid-cols-12 bg-cream/50">
+                          <div className="col-span-12 p-4 text-center text-muted-foreground text-sm">
+                            No items in this category
+                          </div>
+                        </div>
+                      ) : (
+                        categoryItems.map((item, idx) => {
+                          const itemInstallments = allInstallments[item.id] || [];
+                          const progress = calculateProgress(item);
+                          
+                          // Get installments sorted by date for DP, Term 2, Term 3
+                          const sortedInstallments = [...itemInstallments].sort((a, b) => 
+                            new Date(a.due_date) - new Date(b.due_date)
+                          );
+                          
+                          return (
+                            <div 
+                              key={item.id}
+                              className={`grid grid-cols-12 border-b border-warm-grey text-sm ${idx % 2 === 0 ? 'bg-white' : 'bg-cream/30'}`}
+                              data-testid={`table-item-${item.id}`}
+                            >
+                              {/* Detail */}
+                              <div className="col-span-2 p-3 border-r border-warm-grey">
+                                <p className="font-medium text-foreground">{item.item_name}</p>
+                                {item.subcategory_name && (
+                                  <p className="text-xs text-muted-foreground">{item.subcategory_name}</p>
+                                )}
+                              </div>
+                              
+                              {/* Start Date */}
+                              <div className="col-span-1 p-3 border-r border-warm-grey text-center flex items-center justify-center">
+                                <span className="text-muted-foreground">{formatDate(item.timeline_start)}</span>
+                              </div>
+                              
+                              {/* Status */}
+                              <div className="col-span-1 p-3 border-r border-warm-grey text-center flex items-center justify-center">
+                                <Badge className={`${getStatusBadge(item.status)} border text-xs`}>
+                                  {item.status}
+                                </Badge>
+                              </div>
+                              
+                              {/* Progress */}
+                              <div className="col-span-1 p-3 border-r border-warm-grey text-center flex items-center justify-center">
+                                <div className="flex items-center gap-1">
+                                  <div className="w-12 h-2 bg-gray-200 rounded-full overflow-hidden">
+                                    <div 
+                                      className="h-full bg-[#45b7aa] rounded-full transition-all"
+                                      style={{ width: `${Math.min(progress, 100)}%` }}
+                                    />
+                                  </div>
+                                  <span className="text-xs text-muted-foreground">{progress}%</span>
+                                </div>
+                              </div>
+                              
+                              {/* Vendor */}
+                              <div className="col-span-1 p-3 border-r border-warm-grey flex items-center">
+                                <span className="text-muted-foreground truncate">{item.vendor_name || '-'}</span>
+                              </div>
+                              
+                              {/* Est. Cost */}
+                              <div className="col-span-1 p-3 border-r border-warm-grey text-center flex items-center justify-center">
+                                <span className="font-medium">{formatCurrencyShort(item.estimated_budget)}</span>
+                              </div>
+                              
+                              {/* Agreed Cost */}
+                              <div className="col-span-1 p-3 border-r border-warm-grey text-center flex items-center justify-center">
+                                <span className="font-medium text-imperial">{formatCurrencyShort(item.realization)}</span>
+                              </div>
+                              
+                              {/* DP (First Installment) */}
+                              <div className="col-span-1 p-3 border-r border-warm-grey text-center flex items-center justify-center">
+                                {sortedInstallments[0] ? (
+                                  <span className={sortedInstallments[0].status === 'Paid' ? 'text-green-600' : 'text-muted-foreground'}>
+                                    {formatCurrencyShort(sortedInstallments[0].amount)}
+                                  </span>
+                                ) : <span className="text-muted-foreground">-</span>}
+                              </div>
+                              
+                              {/* Term 2 */}
+                              <div className="col-span-1 p-3 border-r border-warm-grey text-center flex items-center justify-center">
+                                {sortedInstallments[1] ? (
+                                  <span className={sortedInstallments[1].status === 'Paid' ? 'text-green-600' : 'text-muted-foreground'}>
+                                    {formatCurrencyShort(sortedInstallments[1].amount)}
+                                  </span>
+                                ) : <span className="text-muted-foreground">-</span>}
+                              </div>
+                              
+                              {/* Term 3 */}
+                              <div className="col-span-1 p-3 border-r border-warm-grey text-center flex items-center justify-center">
+                                {sortedInstallments[2] ? (
+                                  <span className={sortedInstallments[2].status === 'Paid' ? 'text-green-600' : 'text-muted-foreground'}>
+                                    {formatCurrencyShort(sortedInstallments[2].amount)}
+                                  </span>
+                                ) : <span className="text-muted-foreground">-</span>}
+                              </div>
+                              
+                              {/* Actions */}
+                              <div className="col-span-1 p-3 flex items-center justify-center gap-1">
+                                <Button 
+                                  variant="ghost" 
+                                  size="icon"
+                                  className="h-7 w-7"
+                                  onClick={() => openInstallmentModal(item)}
+                                  data-testid={`table-installments-${item.id}`}
+                                >
+                                  <CreditCard className="w-4 h-4" />
+                                </Button>
+                                {isLeader() && (
+                                  <>
+                                    <Button 
+                                      variant="ghost" 
+                                      size="icon"
+                                      className="h-7 w-7"
+                                      onClick={() => openItemModal(item)}
+                                      data-testid={`table-edit-${item.id}`}
+                                    >
+                                      <Edit className="w-4 h-4" />
+                                    </Button>
+                                    <Button 
+                                      variant="ghost" 
+                                      size="icon"
+                                      className="h-7 w-7 text-destructive hover:bg-destructive/10"
+                                      onClick={() => setDeleteItemId(item.id)}
+                                      data-testid={`table-delete-${item.id}`}
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </Button>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </CollapsibleContent>
+                  </Collapsible>
+                );
+              })}
+            </div>
+          </div>
+        </Card>
+      )}
 
       {/* Budget Item Modal */}
       <Dialog open={showItemModal} onOpenChange={setShowItemModal}>
@@ -633,7 +964,7 @@ export const ProjectDetailPage = () => {
                 />
               </div>
               <div className="space-y-2">
-                <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Realization</Label>
+                <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Realization (Agreed)</Label>
                 <Input
                   type="number"
                   value={itemForm.realization}
