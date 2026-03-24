@@ -28,7 +28,7 @@ Build a "Wedding Finance Management System" for Knots Wedding Organizer with two
 9. Login logs and audit trails
 10. Role-based access control
 
-## What's Been Implemented (2026-03-24)
+## What's Been Implemented
 - [x] Complete backend API with all CRUD operations
 - [x] JWT authentication with login logging
 - [x] User management (create, reset password, delete)
@@ -39,13 +39,21 @@ Build a "Wedding Finance Management System" for Knots Wedding Organizer with two
 - [x] Cron endpoint for payment reminders
 - [x] System logs
 - [x] Luxury minimalist UI with brand identity
-- [x] **NEW: Invitation Projects module** (sangjit invitations)
-- [x] **NEW: RSVP Management** with guest tracking and audit
+- [x] Invitation Projects module (sangjit invitations)
+- [x] RSVP Management with guest tracking and audit
+- [x] Event Category permission logic (Wedding Planner = view-only for clients)
+- [x] Agreed Cost % column in budget table view
+- [x] **Smart Client POV** (2026-02-XX):
+  - Dashboard hidden from clients
+  - Sidebar menus conditionally visible based on client email registry
+  - Direct redirect to specific project/invitation on login
+  - Route guards for leader-only pages (Categories, Users, Logs, Dashboard)
+  - Client auto-redirected from /projects list to /projects/{id}
 
-## Invitation Module (Added 2026-03-24)
+## Invitation Module
 ### Database Schema:
 - **invitation_projects**: id, bride_groom_name, client_email, sangjit_date, sangjit_place, target_pax, created_at
-- **sangjit_rsvps**: id, invitation_id, guest_name, status (No Attendance/Yes - 1 Person/Yes - 2 People), no_table, description, submitted_at, modify_by, modify_date
+- **sangjit_rsvps**: id, invitation_id, guest_name, status, no_table, description, submitted_at, modify_by, modify_date
 
 ### Features:
 - Leader: Full CRUD on projects and RSVPs
@@ -58,19 +66,16 @@ Build a "Wedding Finance Management System" for Knots Wedding Organizer with two
 - None currently
 
 ### P1 (High Priority)
+- Complete PDF Export with Over Budget/Under Budget/Suitable logic
+- Implement Cron Job scheduler (APScheduler or external) to trigger /api/cron/reminders daily
 - Configure SMTP credentials for email functionality
-- Test cron job with actual scheduler (curl /api/cron/reminders with X-Cron-Key header)
 
 ### P2 (Medium)
+- System Logs UI menu for Leaders to monitor cron execution
 - Add more default subcategories
 - Enhance PDF report with logo image
 - Add bulk RSVP import (CSV)
 
-## Next Tasks
-1. User to add SMTP credentials in backend/.env
-2. Set up external cron job to hit /api/cron/reminders daily
-3. Optional: Add more subcategories for budget items
-4. Optional: Enhance client dashboard with summary widgets
-
 ## Default Credentials
 - **Leader**: admin@knots.com / admin123
+- **Client**: client@knots.com / client123
