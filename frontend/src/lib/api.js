@@ -87,4 +87,18 @@ export const getPaymentProofUrl = (filename) => `${API_URL}/api/payment-proof/${
 export const getLoginLogs = () => api.get('/logs/login');
 export const getSystemLogs = () => api.get('/logs/system');
 
+// Invitation Projects
+export const getInvitationProjects = () => api.get('/invitations');
+export const getInvitationProject = (id) => api.get(`/invitations/${id}`);
+export const createInvitationProject = (data) => api.post('/invitations', data);
+export const updateInvitationProject = (id, data) => api.put(`/invitations/${id}`, data);
+export const deleteInvitationProject = (id) => api.delete(`/invitations/${id}`);
+
+// Sangjit RSVPs
+export const getSangjitRsvps = (invitationId) => api.get(`/invitations/${invitationId}/rsvps`);
+export const getAllRsvps = () => api.get('/rsvps/all');
+export const createSangjitRsvp = (invitationId, data) => api.post(`/invitations/${invitationId}/rsvps`, data);
+export const updateSangjitRsvp = (rsvpId, data) => api.put(`/rsvps/${rsvpId}`, data);
+export const deleteSangjitRsvp = (rsvpId) => api.delete(`/rsvps/${rsvpId}`);
+
 export default api;

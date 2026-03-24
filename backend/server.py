@@ -223,6 +223,52 @@ class SystemLogResponse(BaseModel):
     details: str
     timestamp: str
 
+# ==================== INVITATION MODELS ====================
+
+class InvitationProjectCreate(BaseModel):
+    bride_groom_name: str
+    client_email: EmailStr
+    sangjit_date: str
+    sangjit_place: str
+    target_pax: int
+
+class InvitationProjectResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    bride_groom_name: str
+    client_email: str
+    sangjit_date: str
+    sangjit_place: str
+    target_pax: int
+    created_at: str
+    total_rsvp: Optional[int] = 0
+    total_attending: Optional[int] = 0
+
+class SangjitRsvpCreate(BaseModel):
+    invitation_id: str
+    guest_name: str
+    status: str = "No Attendance"  # "No Attendance", "Yes - 1 Person", "Yes - 2 People"
+    no_table: int = 0
+    description: Optional[str] = ""
+
+class SangjitRsvpUpdate(BaseModel):
+    guest_name: Optional[str] = None
+    status: Optional[str] = None
+    no_table: Optional[int] = None
+    description: Optional[str] = None
+
+class SangjitRsvpResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    invitation_id: str
+    guest_name: str
+    status: str
+    no_table: int
+    description: str
+    submitted_at: str
+    modify_by: Optional[str] = ""
+    modify_date: Optional[str] = ""
+
 # ==================== HELPER FUNCTIONS ====================
 
 def get_jakarta_now():
@@ -1035,6 +1081,211 @@ async def get_login_logs(user: dict = Depends(require_leader)):
 async def get_system_logs(user: dict = Depends(require_leader)):
     logs = await db.system_logs.find({}, {"_id": 0}).sort("timestamp", -1).to_list(500)
     return [SystemLogResponse(**log) for log in logs]
+
+# ==================== INVITATION PROJECTS ====================
+
+@api_router.get("/invitations", response_model=List[InvitationProjectResponse])
+async def get_invitation_projects(user: dict = Depends(get_current_user)):
+    if user["role"] == "leader":
+        # Leader sees all projects
+        projects = await db.invitation_projects.find({}, {"_id": 0}).to_list(1000)
+    else:
+        # Client only sees their projects
+        projects = await db.invitation_projects.find(
+            {"client_email": user["email"]}, 
+            {"_id": 0}
+        ).to_list(1000)
+    
+    # Calculate totals for each project
+    for project in projects:
+        rsvps = await db.sangjit_rsvps.find({"invitation_id": project["id"]}, {"_id": 0}).to_list(10000)
+        project["total_rsvp"] = len(rsvps)
+        attending = 0
+        for rsvp in rsvps:
+            if rsvp["status"] == "Yes - 1 Person":
+                attending += 1
+            elif rsvp["status"] == "Yes - 2 People":
+                attending += 2
+        project["total_attending"] = attending
+    
+    return [InvitationProjectResponse(**p) for p in projects]
+
+@api_router.get("/invitations/{invitation_id}", response_model=InvitationProjectResponse)
+async def get_invitation_project(invitation_id: str, user: dict = Depends(get_current_user)):
+    project = await db.invitation_projects.find_one({"id": invitation_id}, {"_id": 0})
+    if not project:
+        raise HTTPException(status_code=404, detail="Invitation project not found")
+    
+    # Check access for clients
+    if user["role"] != "leader" and project["client_email"] != user["email"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    # Calculate totals
+    rsvps = await db.sangjit_rsvps.find({"invitation_id": project["id"]}, {"_id": 0}).to_list(10000)
+    project["total_rsvp"] = len(rsvps)
+    attending = 0
+    for rsvp in rsvps:
+        if rsvp["status"] == "Yes - 1 Person":
+            attending += 1
+        elif rsvp["status"] == "Yes - 2 People":
+            attending += 2
+    project["total_attending"] = attending
+    
+    return InvitationProjectResponse(**project)
+
+@api_router.post("/invitations", response_model=InvitationProjectResponse)
+async def create_invitation_project(data: InvitationProjectCreate, user: dict = Depends(require_leader)):
+    project = {
+        "id": str(uuid.uuid4()),
+        "bride_groom_name": data.bride_groom_name,
+        "client_email": data.client_email,
+        "sangjit_date": data.sangjit_date,
+        "sangjit_place": data.sangjit_place,
+        "target_pax": data.target_pax,
+        "created_at": get_jakarta_now().isoformat()
+    }
+    await db.invitation_projects.insert_one(project)
+    project["total_rsvp"] = 0
+    project["total_attending"] = 0
+    return InvitationProjectResponse(**project)
+
+@api_router.put("/invitations/{invitation_id}", response_model=InvitationProjectResponse)
+async def update_invitation_project(invitation_id: str, data: InvitationProjectCreate, user: dict = Depends(require_leader)):
+    result = await db.invitation_projects.update_one(
+        {"id": invitation_id},
+        {"$set": {
+            "bride_groom_name": data.bride_groom_name,
+            "client_email": data.client_email,
+            "sangjit_date": data.sangjit_date,
+            "sangjit_place": data.sangjit_place,
+            "target_pax": data.target_pax
+        }}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Invitation project not found")
+    
+    project = await db.invitation_projects.find_one({"id": invitation_id}, {"_id": 0})
+    rsvps = await db.sangjit_rsvps.find({"invitation_id": invitation_id}, {"_id": 0}).to_list(10000)
+    project["total_rsvp"] = len(rsvps)
+    attending = sum(1 if r["status"] == "Yes - 1 Person" else 2 if r["status"] == "Yes - 2 People" else 0 for r in rsvps)
+    project["total_attending"] = attending
+    
+    return InvitationProjectResponse(**project)
+
+@api_router.delete("/invitations/{invitation_id}")
+async def delete_invitation_project(invitation_id: str, user: dict = Depends(require_leader)):
+    result = await db.invitation_projects.delete_one({"id": invitation_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Invitation project not found")
+    # Delete related RSVPs
+    await db.sangjit_rsvps.delete_many({"invitation_id": invitation_id})
+    return {"message": "Invitation project deleted successfully"}
+
+# ==================== SANGJIT RSVP ====================
+
+@api_router.get("/invitations/{invitation_id}/rsvps", response_model=List[SangjitRsvpResponse])
+async def get_sangjit_rsvps(invitation_id: str, user: dict = Depends(get_current_user)):
+    # Check project access
+    project = await db.invitation_projects.find_one({"id": invitation_id}, {"_id": 0})
+    if not project:
+        raise HTTPException(status_code=404, detail="Invitation project not found")
+    
+    if user["role"] != "leader" and project["client_email"] != user["email"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    rsvps = await db.sangjit_rsvps.find({"invitation_id": invitation_id}, {"_id": 0}).sort("submitted_at", -1).to_list(10000)
+    return [SangjitRsvpResponse(**r) for r in rsvps]
+
+@api_router.get("/rsvps/all", response_model=List[SangjitRsvpResponse])
+async def get_all_rsvps(user: dict = Depends(require_leader)):
+    """Leader only - get all RSVPs across all projects"""
+    rsvps = await db.sangjit_rsvps.find({}, {"_id": 0}).sort("submitted_at", -1).to_list(10000)
+    return [SangjitRsvpResponse(**r) for r in rsvps]
+
+@api_router.post("/invitations/{invitation_id}/rsvps", response_model=SangjitRsvpResponse)
+async def create_sangjit_rsvp(invitation_id: str, data: SangjitRsvpCreate, user: dict = Depends(get_current_user)):
+    # Check project access
+    project = await db.invitation_projects.find_one({"id": invitation_id}, {"_id": 0})
+    if not project:
+        raise HTTPException(status_code=404, detail="Invitation project not found")
+    
+    if user["role"] != "leader" and project["client_email"] != user["email"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    # Validate status
+    valid_statuses = ["No Attendance", "Yes - 1 Person", "Yes - 2 People"]
+    if data.status not in valid_statuses:
+        raise HTTPException(status_code=400, detail=f"Invalid status. Must be one of: {valid_statuses}")
+    
+    rsvp = {
+        "id": str(uuid.uuid4()),
+        "invitation_id": invitation_id,
+        "guest_name": data.guest_name,
+        "status": data.status,
+        "no_table": data.no_table,
+        "description": data.description or "",
+        "submitted_at": get_jakarta_now().isoformat(),
+        "modify_by": user["email"],
+        "modify_date": get_jakarta_now().isoformat()
+    }
+    await db.sangjit_rsvps.insert_one(rsvp)
+    return SangjitRsvpResponse(**rsvp)
+
+@api_router.put("/rsvps/{rsvp_id}", response_model=SangjitRsvpResponse)
+async def update_sangjit_rsvp(rsvp_id: str, data: SangjitRsvpUpdate, user: dict = Depends(get_current_user)):
+    rsvp = await db.sangjit_rsvps.find_one({"id": rsvp_id}, {"_id": 0})
+    if not rsvp:
+        raise HTTPException(status_code=404, detail="RSVP not found")
+    
+    # Check project access
+    project = await db.invitation_projects.find_one({"id": rsvp["invitation_id"]}, {"_id": 0})
+    if not project:
+        raise HTTPException(status_code=404, detail="Invitation project not found")
+    
+    if user["role"] != "leader" and project["client_email"] != user["email"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    # Validate status if provided
+    if data.status:
+        valid_statuses = ["No Attendance", "Yes - 1 Person", "Yes - 2 People"]
+        if data.status not in valid_statuses:
+            raise HTTPException(status_code=400, detail=f"Invalid status. Must be one of: {valid_statuses}")
+    
+    # Build update dict
+    update_data = {
+        "modify_by": user["email"],
+        "modify_date": get_jakarta_now().isoformat()
+    }
+    if data.guest_name is not None:
+        update_data["guest_name"] = data.guest_name
+    if data.status is not None:
+        update_data["status"] = data.status
+    if data.no_table is not None:
+        update_data["no_table"] = data.no_table
+    if data.description is not None:
+        update_data["description"] = data.description
+    
+    await db.sangjit_rsvps.update_one({"id": rsvp_id}, {"$set": update_data})
+    
+    rsvp = await db.sangjit_rsvps.find_one({"id": rsvp_id}, {"_id": 0})
+    return SangjitRsvpResponse(**rsvp)
+
+@api_router.delete("/rsvps/{rsvp_id}")
+async def delete_sangjit_rsvp(rsvp_id: str, user: dict = Depends(get_current_user)):
+    rsvp = await db.sangjit_rsvps.find_one({"id": rsvp_id}, {"_id": 0})
+    if not rsvp:
+        raise HTTPException(status_code=404, detail="RSVP not found")
+    
+    # Check project access
+    project = await db.invitation_projects.find_one({"id": rsvp["invitation_id"]}, {"_id": 0})
+    if not project:
+        raise HTTPException(status_code=404, detail="Invitation project not found")
+    
+    if user["role"] != "leader" and project["client_email"] != user["email"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    await db.sangjit_rsvps.delete_one({"id": rsvp_id})
+    return {"message": "RSVP deleted successfully"}
 
 # ==================== INIT DEFAULT LEADER ====================
 

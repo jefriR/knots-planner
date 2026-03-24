@@ -20,6 +20,9 @@ class WeddingCRMTester:
         self.project_id = None
         self.budget_item_id = None
         self.installment_id = None
+        # New invitation/RSVP test data
+        self.invitation_id = None
+        self.rsvp_id = None
 
     def run_test(self, name, method, endpoint, expected_status, data=None, headers=None):
         """Run a single API test"""
@@ -380,11 +383,242 @@ class WeddingCRMTester:
             print(f"❌ Failed - Error: {str(e)}")
             return False
 
+    def test_invitations(self):
+        """Test invitation project CRUD operations"""
+        print(f"\n{'='*50}")
+        print("🎯 TESTING INVITATION PROJECTS")
+        print(f"{'='*50}")
+        
+        # Test get all invitations
+        success, response = self.run_test(
+            "Get All Invitations",
+            "GET",
+            "invitations",
+            200
+        )
+        
+        if success:
+            print(f"   Found {len(response)} existing invitation projects")
+        
+        # Test create invitation project (leader only)
+        tomorrow = (datetime.now() + timedelta(days=30)).strftime('%Y-%m-%d')
+        invitation_data = {
+            "bride_groom_name": "Test John & Test Jane",
+            "client_email": "testclient@example.com",
+            "sangjit_date": tomorrow,
+            "sangjit_place": "Test Grand Ballroom Jakarta",
+            "target_pax": 150
+        }
+        
+        success, response = self.run_test(
+            "Create Invitation Project",
+            "POST",
+            "invitations",
+            200,
+            data=invitation_data
+        )
+        
+        if success and 'id' in response:
+            self.invitation_id = response['id']
+            print(f"   Created invitation with ID: {self.invitation_id}")
+            
+            # Verify required fields
+            if (response.get('bride_groom_name') == invitation_data['bride_groom_name'] and
+                response.get('client_email') == invitation_data['client_email'] and
+                response.get('target_pax') == invitation_data['target_pax']):
+                print("   ✅ All fields saved correctly")
+            else:
+                print("   ❌ Fields not saved correctly")
+        
+        # Test get specific invitation
+        if self.invitation_id:
+            success, response = self.run_test(
+                "Get Invitation Detail",
+                "GET",
+                f"invitations/{self.invitation_id}",
+                200
+            )
+            
+            if success:
+                # Verify stats are calculated
+                if 'total_rsvp' in response and 'total_attending' in response:
+                    print(f"   ✅ Stats calculated - RSVPs: {response['total_rsvp']}, Attending: {response['total_attending']}")
+        
+        # Test update invitation project
+        if self.invitation_id:
+            update_data = {
+                "bride_groom_name": "Updated John & Updated Jane",
+                "client_email": "updated@example.com",
+                "sangjit_date": tomorrow,
+                "sangjit_place": "Updated Venue",
+                "target_pax": 200
+            }
+            
+            success, response = self.run_test(
+                "Update Invitation Project",
+                "PUT",
+                f"invitations/{self.invitation_id}",
+                200,
+                data=update_data
+            )
+            
+            if success and response.get('bride_groom_name') == update_data['bride_groom_name']:
+                print("   ✅ Invitation updated successfully")
+
+    def test_rsvps(self):
+        """Test RSVP CRUD operations"""
+        print(f"\n{'='*50}")
+        print("🎯 TESTING RSVP MANAGEMENT")
+        print(f"{'='*50}")
+        
+        if not self.invitation_id:
+            print("❌ No invitation ID available for RSVP tests")
+            return
+        
+        # Test create RSVP
+        rsvp_data = {
+            "invitation_id": self.invitation_id,
+            "guest_name": "Michael Smith",
+            "status": "Yes - 2 People",
+            "no_table": 5,
+            "description": "VIP guest with dietary restrictions"
+        }
+        
+        success, response = self.run_test(
+            "Create RSVP",
+            "POST",
+            f"invitations/{self.invitation_id}/rsvps",
+            200,
+            data=rsvp_data
+        )
+        
+        if success and 'id' in response:
+            self.rsvp_id = response['id']
+            print(f"   Created RSVP with ID: {self.rsvp_id}")
+            
+            # Verify audit fields are populated
+            if response.get('modify_by') and response.get('modify_date'):
+                print(f"   ✅ Audit fields populated - Modified by: {response['modify_by']}")
+            else:
+                print("   ❌ Audit fields not populated correctly")
+        
+        # Test get RSVPs for invitation
+        success, response = self.run_test(
+            "Get RSVPs for Invitation",
+            "GET",
+            f"invitations/{self.invitation_id}/rsvps",
+            200
+        )
+        
+        if success:
+            print(f"   Found {len(response)} RSVPs")
+            if len(response) > 0:
+                rsvp = response[0]
+                # Verify RSVP structure
+                required_fields = ['id', 'guest_name', 'status', 'no_table', 'submitted_at', 'modify_by', 'modify_date']
+                missing_fields = [field for field in required_fields if field not in rsvp]
+                if not missing_fields:
+                    print("   ✅ RSVP structure is complete")
+                else:
+                    print(f"   ❌ Missing RSVP fields: {missing_fields}")
+        
+        # Test update RSVP
+        if self.rsvp_id:
+            update_data = {
+                "guest_name": "Michael Smith Updated",
+                "status": "Yes - 1 Person",
+                "no_table": 8,
+                "description": "Updated dietary restrictions"
+            }
+            
+            success, response = self.run_test(
+                "Update RSVP",
+                "PUT",
+                f"rsvps/{self.rsvp_id}",
+                200,
+                data=update_data
+            )
+            
+            if success:
+                # Verify update worked and audit fields updated
+                if (response.get('guest_name') == update_data['guest_name'] and
+                    response.get('status') == update_data['status'] and
+                    response.get('modify_by') and response.get('modify_date')):
+                    print("   ✅ RSVP updated with new audit trail")
+                else:
+                    print("   ❌ RSVP update or audit trail failed")
+        
+        # Test stats calculation after RSVP changes
+        success, response = self.run_test(
+            "Verify Stats After RSVP Update",
+            "GET",
+            f"invitations/{self.invitation_id}",
+            200
+        )
+        
+        if success:
+            total_rsvp = response.get('total_rsvp', 0)
+            total_attending = response.get('total_attending', 0)
+            
+            # We created 1 RSVP with "Yes - 1 Person" (after update)
+            if total_rsvp == 1 and total_attending == 1:
+                print(f"   ✅ Stats calculated correctly - RSVPs: {total_rsvp}, Attending: {total_attending}")
+            else:
+                print(f"   ⚠️  Stats calculation - RSVPs: {total_rsvp}, Attending: {total_attending}")
+        
+        # Test invalid status validation
+        invalid_rsvp_data = {
+            "invitation_id": self.invitation_id,
+            "guest_name": "Invalid Status Guest",
+            "status": "Invalid Status",
+            "no_table": 1,
+            "description": "This should fail"
+        }
+        
+        success, response = self.run_test(
+            "Create RSVP with Invalid Status",
+            "POST",
+            f"invitations/{self.invitation_id}/rsvps",
+            400,  # Should fail with 400
+            data=invalid_rsvp_data
+        )
+        
+        if success:
+            print("   ✅ Invalid status correctly rejected")
+        
+        # Test get all RSVPs (leader only)
+        success, response = self.run_test(
+            "Get All RSVPs (Leader Only)",
+            "GET",
+            "rsvps/all",
+            200
+        )
+        
+        if success:
+            print(f"   Found {len(response)} total RSVPs across all projects")
     def cleanup(self):
         """Clean up test data"""
         print(f"\n{'='*50}")
         print("🧹 CLEANING UP TEST DATA")
         print(f"{'='*50}")
+        
+        # Delete test RSVP
+        if self.rsvp_id:
+            self.run_test(
+                "Delete Test RSVP",
+                "DELETE",
+                f"rsvps/{self.rsvp_id}",
+                200
+            )
+        
+        # Delete test invitation project (cascades to RSVPs)
+        if self.invitation_id:
+            self.run_test(
+                "Delete Test Invitation",
+                "DELETE",
+                f"invitations/{self.invitation_id}",
+                200
+            )
         
         # Delete test project (cascades to budget items and installments)
         if self.project_id:
@@ -418,6 +652,10 @@ class WeddingCRMTester:
         self.test_installments()
         self.test_logs()
         self.test_pdf_export()
+        
+        # Test new invitation/RSVP module
+        self.test_invitations()
+        self.test_rsvps()
         
         # Cleanup
         self.cleanup()

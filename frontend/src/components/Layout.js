@@ -13,7 +13,8 @@ import {
   FileText, 
   Settings,
   LogOut,
-  Shield
+  Shield,
+  Heart
 } from 'lucide-react';
 import { Separator } from './ui/separator';
 
@@ -32,6 +33,7 @@ export const Layout = () => {
   const menuItems = [
     { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { path: '/projects', label: 'Projects', icon: FolderHeart },
+    { path: '/invitations', label: 'Invitations', icon: Heart },
   ];
 
   const leaderMenuItems = [

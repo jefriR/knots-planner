@@ -12,6 +12,8 @@ import { CategoriesPage } from './pages/CategoriesPage';
 import { UsersPage } from './pages/UsersPage';
 import { LogsPage } from './pages/LogsPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { InvitationsPage } from './pages/InvitationsPage';
+import { InvitationDetailPage } from './pages/InvitationDetailPage';
 import './App.css';
 
 const ProtectedRoute = ({ children }) => {
@@ -70,6 +72,8 @@ function AppRoutes() {
         <Route path="projects/new" element={<ProjectFormPage />} />
         <Route path="projects/:id" element={<ProjectDetailPage />} />
         <Route path="projects/:id/edit" element={<ProjectFormPage />} />
+        <Route path="invitations" element={<InvitationsPage />} />
+        <Route path="invitations/:id" element={<InvitationDetailPage />} />
         <Route path="categories" element={<CategoriesPage />} />
         <Route path="users" element={<UsersPage />} />
         <Route path="logs" element={<LogsPage />} />
