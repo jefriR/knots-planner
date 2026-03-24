@@ -4,9 +4,9 @@
 Build a "Wedding Finance Management System" for Knots Wedding Organizer with two access levels: Leader (Super Admin) and Client (Read-only for their specific project). Focus on a luxury UI, automated notifications, and professional reporting.
 
 ## Architecture
-- **Backend**: FastAPI (Python) on port 8001
+- **Backend (Cloud/Preview)**: FastAPI (Python) + MongoDB — `server.py`
+- **Backend (Local/Production)**: Flask + SQLAlchemy + MySQL — `server_flask.py`
 - **Frontend**: React with Tailwind CSS, Shadcn/UI components
-- **Database**: MongoDB
 - **Authentication**: JWT-based
 - **Email**: SMTP (configurable via .env)
 - **PDF Generation**: ReportLab
@@ -43,39 +43,23 @@ Build a "Wedding Finance Management System" for Knots Wedding Organizer with two
 - [x] RSVP Management with guest tracking and audit
 - [x] Event Category permission logic (Wedding Planner = view-only for clients)
 - [x] Agreed Cost % column in budget table view
-- [x] **Smart Client POV** (2026-02-XX):
-  - Dashboard hidden from clients
-  - Sidebar menus conditionally visible based on client email registry
-  - Direct redirect to specific project/invitation on login
-  - Route guards for leader-only pages (Categories, Users, Logs, Dashboard)
-  - Client auto-redirected from /projects list to /projects/{id}
-
-## Invitation Module
-### Database Schema:
-- **invitation_projects**: id, bride_groom_name, client_email, sangjit_date, sangjit_place, target_pax, created_at
-- **sangjit_rsvps**: id, invitation_id, guest_name, status, no_table, description, submitted_at, modify_by, modify_date
-
-### Features:
-- Leader: Full CRUD on projects and RSVPs
-- Client: View own projects, Update/Delete RSVPs, Read-only project details
-- Audit logging: modify_by and modify_date on every RSVP change
-- Stats: Total RSVPs, Attending count, Progress percentage
-
-## Prioritized Backlog
-### P0 (Critical)
-- None currently
-
-### P1 (High Priority)
-- Complete PDF Export with Over Budget/Under Budget/Suitable logic
-- Implement Cron Job scheduler (APScheduler or external) to trigger /api/cron/reminders daily
-- Configure SMTP credentials for email functionality
-
-### P2 (Medium)
-- System Logs UI menu for Leaders to monitor cron execution
-- Add more default subcategories
-- Enhance PDF report with logo image
-- Add bulk RSVP import (CSV)
+- [x] Smart Client POV (Dashboard hidden, menu visibility, direct redirect)
+- [x] **Flask + SQLAlchemy (MySQL) backend** — `server_flask.py` with identical API endpoints
+- [x] **MySQL schema** — `schema.sql` with all table definitions
+- [x] **Local setup guide** — `README_LOCAL_SETUP.md`
 
 ## Default Credentials
 - **Leader**: admin@knots.com / admin123
 - **Client**: client@knots.com / client123
+
+## Prioritized Backlog
+### P1 (High Priority)
+- Complete PDF Export with Over Budget/Under Budget/Suitable logic
+- Implement Cron Job scheduler (APScheduler) for daily reminders
+- Configure SMTP credentials for email functionality
+
+### P2 (Medium)
+- System Logs UI for Leaders to monitor cron execution
+- Add more default subcategories
+- Enhance PDF report with logo image
+- Add bulk RSVP import (CSV)
