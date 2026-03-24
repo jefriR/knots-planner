@@ -34,6 +34,7 @@ api.interceptors.response.use(
 // Auth
 export const login = (data) => api.post('/auth/login', data);
 export const getMe = () => api.get('/auth/me');
+export const getClientAccess = () => api.get('/auth/client-access');
 export const changePassword = (data) => api.post('/auth/change-password', data);
 
 // Users

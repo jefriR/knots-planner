@@ -31,18 +31,42 @@ export const useSidebar = () => useContext(SidebarContext);
 const DesktopSidebar = ({ collapsed, onToggle }) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, logout, isLeader } = useAuth();
+  const { user, logout, isLeader, hasProjectAccess, hasInvitationAccess, getClientSingleProjectId, getClientSingleInvitationId } = useAuth();
 
   const handleLogout = () => {
     logout();
     navigate('/login');
   };
 
-  const menuItems = [
-    { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { path: '/projects', label: 'Projects', icon: FolderHeart },
-    { path: '/invitations', label: 'Invitations', icon: Heart },
-  ];
+  // Build menu items based on access
+  const menuItems = [];
+  
+  // Dashboard only for leaders
+  if (isLeader()) {
+    menuItems.push({ path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard });
+  }
+  
+  // Projects if has access — clients go directly to their project
+  if (hasProjectAccess()) {
+    const clientProjectId = getClientSingleProjectId();
+    menuItems.push({ 
+      path: clientProjectId ? `/projects/${clientProjectId}` : '/projects', 
+      label: 'Projects', 
+      icon: FolderHeart,
+      activePrefix: '/projects'
+    });
+  }
+  
+  // Invitations if has access — clients go directly to their invitation
+  if (hasInvitationAccess()) {
+    const clientInvitationId = getClientSingleInvitationId();
+    menuItems.push({ 
+      path: clientInvitationId ? `/invitations/${clientInvitationId}` : '/invitations', 
+      label: 'Invitations', 
+      icon: Heart,
+      activePrefix: '/invitations'
+    });
+  }
 
   const leaderMenuItems = [
     { path: '/categories', label: 'Categories', icon: Tags },
@@ -50,9 +74,10 @@ const DesktopSidebar = ({ collapsed, onToggle }) => {
     { path: '/logs', label: 'System Logs', icon: FileText },
   ];
 
-  const isActive = (path) => {
-    if (path === '/dashboard') return location.pathname === '/dashboard';
-    return location.pathname.startsWith(path);
+  const isActive = (item) => {
+    const prefix = item.activePrefix || item.path;
+    if (prefix === '/dashboard') return location.pathname === '/dashboard';
+    return location.pathname.startsWith(prefix);
   };
 
   return (
@@ -96,16 +121,16 @@ const DesktopSidebar = ({ collapsed, onToggle }) => {
             className={`flex items-center gap-3 px-3 py-3 rounded-md font-body text-sm transition-all duration-200 group ${
               collapsed ? 'justify-center' : ''
             } ${
-              isActive(item.path)
+              isActive(item)
                 ? 'bg-imperial/10 text-imperial font-medium'
                 : 'text-muted-foreground hover:bg-cream hover:text-foreground'
             }`}
           >
-            <item.icon className={`w-5 h-5 flex-shrink-0 ${isActive(item.path) ? 'text-imperial' : ''}`} />
+            <item.icon className={`w-5 h-5 flex-shrink-0 ${isActive(item) ? 'text-imperial' : ''}`} />
             {!collapsed && (
               <>
                 <span className="flex-1">{item.label}</span>
-                {isActive(item.path) && (
+                {isActive(item) && (
                   <ChevronRight className="w-4 h-4 text-imperial" />
                 )}
               </>
@@ -134,16 +159,16 @@ const DesktopSidebar = ({ collapsed, onToggle }) => {
                 className={`flex items-center gap-3 px-3 py-3 rounded-md font-body text-sm transition-all duration-200 group ${
                   collapsed ? 'justify-center' : ''
                 } ${
-                  isActive(item.path)
+                  isActive(item)
                     ? 'bg-imperial/10 text-imperial font-medium'
                     : 'text-muted-foreground hover:bg-cream hover:text-foreground'
                 }`}
               >
-                <item.icon className={`w-5 h-5 flex-shrink-0 ${isActive(item.path) ? 'text-imperial' : ''}`} />
+                <item.icon className={`w-5 h-5 flex-shrink-0 ${isActive(item) ? 'text-imperial' : ''}`} />
                 {!collapsed && (
                   <>
                     <span className="flex-1">{item.label}</span>
-                    {isActive(item.path) && (
+                    {isActive(item) && (
                       <ChevronRight className="w-4 h-4 text-imperial" />
                     )}
                   </>
@@ -210,7 +235,7 @@ const DesktopSidebar = ({ collapsed, onToggle }) => {
 };
 
 export const Layout = () => {
-  const { user, logout, isLeader } = useAuth();
+  const { user, logout, isLeader, hasProjectAccess, hasInvitationAccess, getClientSingleProjectId, getClientSingleInvitationId } = useAuth();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -220,11 +245,33 @@ export const Layout = () => {
     navigate('/login');
   };
 
-  const menuItems = [
-    { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { path: '/projects', label: 'Projects', icon: FolderHeart },
-    { path: '/invitations', label: 'Invitations', icon: Heart },
-  ];
+  // Build menu items based on access
+  const menuItems = [];
+  
+  // Dashboard only for leaders
+  if (isLeader()) {
+    menuItems.push({ path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard });
+  }
+  
+  // Projects if has access — clients go directly to their project
+  if (hasProjectAccess()) {
+    const clientProjectId = getClientSingleProjectId();
+    menuItems.push({ 
+      path: clientProjectId ? `/projects/${clientProjectId}` : '/projects', 
+      label: 'Projects', 
+      icon: FolderHeart 
+    });
+  }
+  
+  // Invitations if has access — clients go directly to their invitation
+  if (hasInvitationAccess()) {
+    const clientInvitationId = getClientSingleInvitationId();
+    menuItems.push({ 
+      path: clientInvitationId ? `/invitations/${clientInvitationId}` : '/invitations', 
+      label: 'Invitations', 
+      icon: Heart 
+    });
+  }
 
   const leaderMenuItems = [
     { path: '/categories', label: 'Categories', icon: Tags },

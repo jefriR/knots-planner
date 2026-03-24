@@ -138,6 +138,7 @@ class ProjectCreate(BaseModel):
     wedding_date: str
     location: str
     target_budget: float
+    event_category: str = "Wedding Planner"  # "Wedding Planner", "Wedding Organizer", "Sangjit"
     notes: Optional[str] = ""
 
 class ProjectResponse(BaseModel):
@@ -150,6 +151,7 @@ class ProjectResponse(BaseModel):
     wedding_date: str
     location: str
     target_budget: float
+    event_category: Optional[str] = "Wedding Planner"
     notes: str
     status: str
     created_at: str
@@ -384,6 +386,39 @@ async def get_me(user: dict = Depends(get_current_user)):
         created_at=user.get("created_at", "")
     )
 
+@api_router.get("/auth/client-access")
+async def get_client_access(user: dict = Depends(get_current_user)):
+    """Get what menus a client has access to based on their email registration"""
+    if user["role"] == "leader":
+        return {
+            "has_projects": True,
+            "has_invitations": True,
+            "projects": [],
+            "invitations": []
+        }
+    
+    email = user["email"]
+    
+    # Check projects where client email is bride or groom
+    projects = await db.projects.find({
+        "$or": [
+            {"bride_email": email},
+            {"groom_email": email}
+        ]
+    }, {"_id": 0, "id": 1, "bride_name": 1, "groom_name": 1}).to_list(100)
+    
+    # Check invitations where client email is registered
+    invitations = await db.invitation_projects.find({
+        "client_email": email
+    }, {"_id": 0, "id": 1, "bride_groom_name": 1}).to_list(100)
+    
+    return {
+        "has_projects": len(projects) > 0,
+        "has_invitations": len(invitations) > 0,
+        "projects": projects,
+        "invitations": invitations
+    }
+
 @api_router.post("/auth/change-password")
 async def change_password(data: PasswordChange, user: dict = Depends(get_current_user)):
     if not verify_password(data.current_password, user.get("password_hash", "")):
@@ -602,6 +637,7 @@ async def create_project(data: ProjectCreate, user: dict = Depends(require_leade
         "wedding_date": data.wedding_date,
         "location": data.location,
         "target_budget": data.target_budget,
+        "event_category": data.event_category,
         "notes": data.notes or "",
         "status": "Active",
         "created_at": get_jakarta_now().isoformat()
@@ -609,7 +645,7 @@ async def create_project(data: ProjectCreate, user: dict = Depends(require_leade
     await db.projects.insert_one(project)
     
     # Create client accounts and send welcome emails
-    dashboard_url = os.environ.get('REACT_APP_BACKEND_URL', 'https://knots-planner-pro.preview.emergentagent.com').replace('/api', '')
+    dashboard_url = os.environ.get('REACT_APP_BACKEND_URL', 'https://wedding-finance-hub-1.preview.emergentagent.com').replace('/api', '')
     
     for email, name in [(data.bride_email, data.bride_name), (data.groom_email, data.groom_name)]:
         existing = await db.users.find_one({"email": email})
@@ -665,6 +701,7 @@ async def update_project(project_id: str, data: ProjectCreate, user: dict = Depe
             "wedding_date": data.wedding_date,
             "location": data.location,
             "target_budget": data.target_budget,
+            "event_category": data.event_category,
             "notes": data.notes or ""
         }}
     )
@@ -720,7 +757,20 @@ async def get_budget_items(project_id: str, user: dict = Depends(get_current_use
     return [BudgetItemResponse(**i) for i in items]
 
 @api_router.post("/budget-items", response_model=BudgetItemResponse)
-async def create_budget_item(data: BudgetItemCreate, user: dict = Depends(require_leader)):
+async def create_budget_item(data: BudgetItemCreate, user: dict = Depends(get_current_user)):
+    # Check project access and permissions
+    project = await db.projects.find_one({"id": data.project_id}, {"_id": 0})
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    
+    # Check access
+    if user["role"] != "leader":
+        if project.get("bride_email") != user["email"] and project.get("groom_email") != user["email"]:
+            raise HTTPException(status_code=403, detail="Access denied")
+        # Wedding Planner category: client cannot create
+        if project.get("event_category") == "Wedding Planner":
+            raise HTTPException(status_code=403, detail="Wedding Planner projects are managed by Leader only")
+    
     item = {
         "id": str(uuid.uuid4()),
         "project_id": data.project_id,
@@ -750,7 +800,24 @@ async def create_budget_item(data: BudgetItemCreate, user: dict = Depends(requir
     return BudgetItemResponse(**item)
 
 @api_router.put("/budget-items/{item_id}", response_model=BudgetItemResponse)
-async def update_budget_item(item_id: str, data: BudgetItemCreate, user: dict = Depends(require_leader)):
+async def update_budget_item(item_id: str, data: BudgetItemCreate, user: dict = Depends(get_current_user)):
+    # Get item and check project access
+    existing_item = await db.budget_items.find_one({"id": item_id}, {"_id": 0})
+    if not existing_item:
+        raise HTTPException(status_code=404, detail="Budget item not found")
+    
+    project = await db.projects.find_one({"id": existing_item["project_id"]}, {"_id": 0})
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    
+    # Check access
+    if user["role"] != "leader":
+        if project.get("bride_email") != user["email"] and project.get("groom_email") != user["email"]:
+            raise HTTPException(status_code=403, detail="Access denied")
+        # Wedding Planner category: client cannot update
+        if project.get("event_category") == "Wedding Planner":
+            raise HTTPException(status_code=403, detail="Wedding Planner projects are managed by Leader only")
+    
     result = await db.budget_items.update_one(
         {"id": item_id},
         {"$set": {
@@ -785,6 +852,7 @@ async def update_budget_item(item_id: str, data: BudgetItemCreate, user: dict = 
 
 @api_router.delete("/budget-items/{item_id}")
 async def delete_budget_item(item_id: str, user: dict = Depends(require_leader)):
+    # Only leader can delete budget items
     result = await db.budget_items.delete_one({"id": item_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Budget item not found")
@@ -798,8 +866,34 @@ async def get_installments(budget_item_id: str, user: dict = Depends(get_current
     installments = await db.installments.find({"budget_item_id": budget_item_id}, {"_id": 0}).to_list(1000)
     return [InstallmentResponse(**i) for i in installments]
 
+# Helper to check installment permissions
+async def check_installment_permission(budget_item_id: str, user: dict, action: str = "update"):
+    """Check if user has permission for installment operations"""
+    budget_item = await db.budget_items.find_one({"id": budget_item_id}, {"_id": 0})
+    if not budget_item:
+        raise HTTPException(status_code=404, detail="Budget item not found")
+    
+    project = await db.projects.find_one({"id": budget_item["project_id"]}, {"_id": 0})
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    
+    if user["role"] == "leader":
+        return project
+    
+    # Check client access
+    if project.get("bride_email") != user["email"] and project.get("groom_email") != user["email"]:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    # Wedding Planner: client cannot modify
+    if project.get("event_category") == "Wedding Planner":
+        raise HTTPException(status_code=403, detail="Wedding Planner projects are managed by Leader only")
+    
+    return project
+
 @api_router.post("/installments", response_model=InstallmentResponse)
-async def create_installment(data: InstallmentCreate, user: dict = Depends(require_leader)):
+async def create_installment(data: InstallmentCreate, user: dict = Depends(get_current_user)):
+    await check_installment_permission(data.budget_item_id, user, "create")
+    
     installment = {
         "id": str(uuid.uuid4()),
         "budget_item_id": data.budget_item_id,
@@ -815,7 +909,13 @@ async def create_installment(data: InstallmentCreate, user: dict = Depends(requi
     return InstallmentResponse(**installment)
 
 @api_router.put("/installments/{installment_id}", response_model=InstallmentResponse)
-async def update_installment(installment_id: str, data: InstallmentCreate, user: dict = Depends(require_leader)):
+async def update_installment(installment_id: str, data: InstallmentCreate, user: dict = Depends(get_current_user)):
+    installment = await db.installments.find_one({"id": installment_id}, {"_id": 0})
+    if not installment:
+        raise HTTPException(status_code=404, detail="Installment not found")
+    
+    await check_installment_permission(installment["budget_item_id"], user, "update")
+    
     result = await db.installments.update_one(
         {"id": installment_id},
         {"$set": {
@@ -830,7 +930,13 @@ async def update_installment(installment_id: str, data: InstallmentCreate, user:
     return InstallmentResponse(**installment)
 
 @api_router.post("/installments/{installment_id}/pay")
-async def mark_installment_paid(installment_id: str, user: dict = Depends(require_leader)):
+async def mark_installment_paid(installment_id: str, user: dict = Depends(get_current_user)):
+    installment = await db.installments.find_one({"id": installment_id}, {"_id": 0})
+    if not installment:
+        raise HTTPException(status_code=404, detail="Installment not found")
+    
+    await check_installment_permission(installment["budget_item_id"], user, "update")
+    
     result = await db.installments.update_one(
         {"id": installment_id},
         {"$set": {"status": "Paid", "paid_at": get_jakarta_now().isoformat()}}
@@ -841,10 +947,12 @@ async def mark_installment_paid(installment_id: str, user: dict = Depends(requir
     return InstallmentResponse(**installment)
 
 @api_router.post("/installments/{installment_id}/upload-proof")
-async def upload_payment_proof(installment_id: str, file: UploadFile = File(...), user: dict = Depends(require_leader)):
+async def upload_payment_proof(installment_id: str, file: UploadFile = File(...), user: dict = Depends(get_current_user)):
     installment = await db.installments.find_one({"id": installment_id}, {"_id": 0})
     if not installment:
         raise HTTPException(status_code=404, detail="Installment not found")
+    
+    await check_installment_permission(installment["budget_item_id"], user, "update")
     
     # Save file
     file_ext = Path(file.filename).suffix
@@ -873,6 +981,7 @@ async def get_payment_proof(filename: str, user: dict = Depends(get_current_user
 
 @api_router.delete("/installments/{installment_id}")
 async def delete_installment(installment_id: str, user: dict = Depends(require_leader)):
+    # Only leader can delete installments
     result = await db.installments.delete_one({"id": installment_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Installment not found")
@@ -1304,6 +1413,20 @@ async def init_default_leader():
         }
         await db.users.insert_one(leader)
         logger.info("Default leader account created: admin@knots.com / admin123")
+    
+    # Create default test client account
+    test_client = await db.users.find_one({"email": "client@knots.com"})
+    if not test_client:
+        client_user = {
+            "id": str(uuid.uuid4()),
+            "email": "client@knots.com",
+            "full_name": "Test Client",
+            "password_hash": hash_password("client123"),
+            "role": "client",
+            "created_at": get_jakarta_now().isoformat()
+        }
+        await db.users.insert_one(client_user)
+        logger.info("Default test client account created: client@knots.com / client123")
     
     # Create default categories if not exists
     cat_count = await db.categories.count_documents({})

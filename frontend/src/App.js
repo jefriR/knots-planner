@@ -34,8 +34,78 @@ const ProtectedRoute = ({ children }) => {
   return children;
 };
 
+const LeaderRoute = ({ children }) => {
+  const { user, loading, isLeader } = useAuth();
+  
+  if (loading) {
+    return (
+      <div className="h-screen flex items-center justify-center bg-cream">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-imperial"></div>
+      </div>
+    );
+  }
+  
+  if (!user) return <Navigate to="/login" replace />;
+  if (!isLeader()) return <Navigate to="/profile" replace />;
+  
+  return children;
+};
+
+const ClientRedirectIndex = () => {
+  const { isLeader, loading, clientAccessLoaded, getClientSingleProjectId, getClientSingleInvitationId } = useAuth();
+  
+  if (loading || !clientAccessLoaded) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-imperial"></div>
+      </div>
+    );
+  }
+  
+  if (isLeader()) return <Navigate to="/dashboard" replace />;
+  
+  // Client: redirect to their first available resource
+  const projectId = getClientSingleProjectId();
+  if (projectId) return <Navigate to={`/projects/${projectId}`} replace />;
+  
+  const invitationId = getClientSingleInvitationId();
+  if (invitationId) return <Navigate to={`/invitations/${invitationId}`} replace />;
+  
+  // Fallback for clients with no assigned resources
+  return <Navigate to="/profile" replace />;
+};
+
+const ClientProjectsGuard = () => {
+  const { isLeader, loading, getClientSingleProjectId } = useAuth();
+  
+  if (loading) return null;
+  
+  // Leaders see the full list
+  if (isLeader()) return <ProjectsPage />;
+  
+  // Clients: redirect to their specific project
+  const projectId = getClientSingleProjectId();
+  if (projectId) return <Navigate to={`/projects/${projectId}`} replace />;
+  
+  // Client with multiple projects — show list
+  return <ProjectsPage />;
+};
+
+const ClientInvitationsGuard = () => {
+  const { isLeader, loading, getClientSingleInvitationId } = useAuth();
+  
+  if (loading) return null;
+  
+  if (isLeader()) return <InvitationsPage />;
+  
+  const invitationId = getClientSingleInvitationId();
+  if (invitationId) return <Navigate to={`/invitations/${invitationId}`} replace />;
+  
+  return <InvitationsPage />;
+};
+
 const PublicRoute = ({ children }) => {
-  const { user, loading } = useAuth();
+  const { user, loading, isLeader } = useAuth();
   
   if (loading) {
     return (
@@ -46,7 +116,8 @@ const PublicRoute = ({ children }) => {
   }
   
   if (user) {
-    return <Navigate to="/dashboard" replace />;
+    if (isLeader()) return <Navigate to="/dashboard" replace />;
+    return <Navigate to="/" replace />;
   }
   
   return children;
@@ -66,21 +137,21 @@ function AppRoutes() {
           <Layout />
         </ProtectedRoute>
       }>
-        <Route index element={<Navigate to="/dashboard" replace />} />
-        <Route path="dashboard" element={<DashboardPage />} />
-        <Route path="projects" element={<ProjectsPage />} />
-        <Route path="projects/new" element={<ProjectFormPage />} />
+        <Route index element={<ClientRedirectIndex />} />
+        <Route path="dashboard" element={<LeaderRoute><DashboardPage /></LeaderRoute>} />
+        <Route path="projects" element={<ClientProjectsGuard />} />
+        <Route path="projects/new" element={<LeaderRoute><ProjectFormPage /></LeaderRoute>} />
         <Route path="projects/:id" element={<ProjectDetailPage />} />
-        <Route path="projects/:id/edit" element={<ProjectFormPage />} />
-        <Route path="invitations" element={<InvitationsPage />} />
+        <Route path="projects/:id/edit" element={<LeaderRoute><ProjectFormPage /></LeaderRoute>} />
+        <Route path="invitations" element={<ClientInvitationsGuard />} />
         <Route path="invitations/:id" element={<InvitationDetailPage />} />
-        <Route path="categories" element={<CategoriesPage />} />
-        <Route path="users" element={<UsersPage />} />
-        <Route path="logs" element={<LogsPage />} />
+        <Route path="categories" element={<LeaderRoute><CategoriesPage /></LeaderRoute>} />
+        <Route path="users" element={<LeaderRoute><UsersPage /></LeaderRoute>} />
+        <Route path="logs" element={<LeaderRoute><LogsPage /></LeaderRoute>} />
         <Route path="profile" element={<ProfilePage />} />
       </Route>
       
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

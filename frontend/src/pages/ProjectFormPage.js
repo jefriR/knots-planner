@@ -9,9 +9,22 @@ import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
 import { Calendar } from '../components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../components/ui/select';
 import { ArrowLeft, Calendar as CalendarIcon, Loader2, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
+
+const EVENT_CATEGORIES = [
+  { value: 'Wedding Planner', label: 'Wedding Planner', description: 'Client view-only, Leader manages all data' },
+  { value: 'Wedding Organizer', label: 'Wedding Organizer', description: 'Client can add/edit items' },
+  { value: 'Sangjit', label: 'Sangjit', description: 'Client can add/edit items' }
+];
 
 export const ProjectFormPage = () => {
   const { id } = useParams();
@@ -30,6 +43,7 @@ export const ProjectFormPage = () => {
     wedding_date: '',
     location: '',
     target_budget: '',
+    event_category: 'Wedding Planner',
     notes: ''
   });
 
@@ -55,6 +69,7 @@ export const ProjectFormPage = () => {
         wedding_date: project.wedding_date,
         location: project.location,
         target_budget: project.target_budget.toString(),
+        event_category: project.event_category || 'Wedding Planner',
         notes: project.notes || ''
       });
       if (project.wedding_date) {
@@ -255,6 +270,36 @@ export const ProjectFormPage = () => {
                 className="h-12 bg-white border-warm-grey"
                 data-testid="budget-input"
               />
+            </div>
+
+            {/* Event Category */}
+            <div className="space-y-2">
+              <Label className="font-body text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                Event Category *
+              </Label>
+              <Select 
+                value={formData.event_category} 
+                onValueChange={(value) => setFormData({ ...formData, event_category: value })}
+              >
+                <SelectTrigger className="h-12 bg-white border-warm-grey" data-testid="event-category-select">
+                  <SelectValue placeholder="Select event category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {EVENT_CATEGORIES.map(cat => (
+                    <SelectItem key={cat.value} value={cat.value}>
+                      <div>
+                        <span className="font-medium">{cat.label}</span>
+                        <p className="text-xs text-muted-foreground">{cat.description}</p>
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground mt-1">
+                {formData.event_category === 'Wedding Planner' 
+                  ? 'Client will have view-only access. Leader manages all data.'
+                  : 'Client can add and edit items (but cannot delete).'}
+              </p>
             </div>
 
             {/* Notes */}

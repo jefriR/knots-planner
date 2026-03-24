@@ -79,7 +79,7 @@ import { toast } from 'sonner';
 export const ProjectDetailPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { isLeader } = useAuth();
+  const { isLeader, user } = useAuth();
   
   const [project, setProject] = useState(null);
   const [budgetItems, setBudgetItems] = useState([]);
@@ -367,6 +367,21 @@ export const ProjectDetailPage = () => {
     }
   };
 
+  // Permission helpers
+  const canClientEdit = () => {
+    if (isLeader()) return true;
+    if (!project) return false;
+    // Wedding Planner: client is view-only
+    if (project.event_category === 'Wedding Planner') return false;
+    // Wedding Organizer / Sangjit: client can add/edit
+    return true;
+  };
+
+  const canDelete = () => {
+    // Only leader can delete
+    return isLeader();
+  };
+
   const formatCurrency = (amount) => {
     return new Intl.NumberFormat('id-ID', {
       style: 'currency',
@@ -496,7 +511,7 @@ export const ProjectDetailPage = () => {
             )}
             Export PDF
           </Button>
-          {isLeader() && (
+          {canClientEdit() && (
             <Button
               onClick={() => openItemModal()}
               className="bg-imperial hover:bg-imperial/90"
@@ -508,6 +523,15 @@ export const ProjectDetailPage = () => {
           )}
         </div>
       </div>
+
+      {/* Event Category Info for Client */}
+      {!isLeader() && project.event_category === 'Wedding Planner' && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+          <p className="text-amber-800 text-sm">
+            <strong>View Only Mode:</strong> This Wedding Planner project is managed by your planner. Contact them for any changes.
+          </p>
+        </div>
+      )}
 
       {/* Budget Summary */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -600,7 +624,7 @@ export const ProjectDetailPage = () => {
           <CardContent className="p-12 text-center">
             <DollarSign className="w-16 h-16 mx-auto text-muted-foreground/50 mb-4" />
             <p className="font-body text-muted-foreground">No budget items yet</p>
-            {isLeader() && (
+            {canClientEdit() && (
               <Button 
                 onClick={() => openItemModal()}
                 className="mt-4 bg-imperial hover:bg-imperial/90"
@@ -664,26 +688,26 @@ export const ProjectDetailPage = () => {
                     <CreditCard className="w-4 h-4 mr-1" />
                     Installments
                   </Button>
-                  {isLeader() && (
-                    <>
-                      <Button 
-                        variant="outline"
-                        size="icon"
-                        onClick={() => openItemModal(item)}
-                        data-testid={`edit-item-${item.id}`}
-                      >
-                        <Edit className="w-4 h-4" />
-                      </Button>
-                      <Button 
-                        variant="outline"
-                        size="icon"
-                        className="text-destructive hover:bg-destructive hover:text-white"
-                        onClick={() => setDeleteItemId(item.id)}
-                        data-testid={`delete-item-${item.id}`}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </>
+                  {canClientEdit() && (
+                    <Button 
+                      variant="outline"
+                      size="icon"
+                      onClick={() => openItemModal(item)}
+                      data-testid={`edit-item-${item.id}`}
+                    >
+                      <Edit className="w-4 h-4" />
+                    </Button>
+                  )}
+                  {canDelete() && (
+                    <Button 
+                      variant="outline"
+                      size="icon"
+                      className="text-destructive hover:bg-destructive hover:text-white"
+                      onClick={() => setDeleteItemId(item.id)}
+                      data-testid={`delete-item-${item.id}`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
                   )}
                 </div>
               </CardContent>
@@ -695,8 +719,8 @@ export const ProjectDetailPage = () => {
         <Card className="card-luxury overflow-hidden">
           <div className="overflow-x-auto">
             {/* Table Header */}
-            <div className="min-w-[1200px]">
-              <div className="grid grid-cols-12 bg-[#1e3a5f] text-white text-xs font-bold uppercase tracking-wider">
+            <div className="min-w-[1300px]">
+              <div className="grid grid-cols-13 bg-[#1e3a5f] text-white text-xs font-bold uppercase tracking-wider">
                 <div className="col-span-2 p-3 border-r border-[#2d4a6f]">Category / Detail</div>
                 <div className="col-span-1 p-3 border-r border-[#2d4a6f] text-center">Start Date</div>
                 <div className="col-span-1 p-3 border-r border-[#2d4a6f] text-center bg-[#6b5b95]">Status</div>
@@ -704,9 +728,9 @@ export const ProjectDetailPage = () => {
                 <div className="col-span-1 p-3 border-r border-[#2d4a6f]">Vendor</div>
                 <div className="col-span-1 p-3 border-r border-[#2d4a6f] text-center bg-[#c9a227]">Est. Cost</div>
                 <div className="col-span-1 p-3 border-r border-[#2d4a6f] text-center bg-[#c27ba0]">Agreed Cost</div>
+                <div className="col-span-1 p-3 border-r border-[#2d4a6f] text-center bg-[#e67e22]">Cost %</div>
                 <div className="col-span-1 p-3 border-r border-[#2d4a6f] text-center">DP</div>
                 <div className="col-span-1 p-3 border-r border-[#2d4a6f] text-center">Term 2</div>
-                <div className="col-span-1 p-3 border-r border-[#2d4a6f] text-center">Term 3</div>
                 <div className="col-span-1 p-3 text-center">Actions</div>
               </div>
 
@@ -724,10 +748,10 @@ export const ProjectDetailPage = () => {
                     {/* Category Header */}
                     <CollapsibleTrigger asChild>
                       <div 
-                        className="grid grid-cols-12 bg-[#1e3a5f] text-white cursor-pointer hover:bg-[#2d4a6f] transition-colors"
+                        className="grid grid-cols-13 bg-[#1e3a5f] text-white cursor-pointer hover:bg-[#2d4a6f] transition-colors"
                         data-testid={`category-header-${category.id}`}
                       >
-                        <div className="col-span-12 p-3 flex items-center gap-2">
+                        <div className="col-span-13 p-3 flex items-center gap-2">
                           {expandedCategories[category.id] ? (
                             <ChevronDown className="w-4 h-4" />
                           ) : (
@@ -742,8 +766,8 @@ export const ProjectDetailPage = () => {
                     {/* Category Items */}
                     <CollapsibleContent>
                       {categoryItems.length === 0 ? (
-                        <div className="grid grid-cols-12 bg-cream/50">
-                          <div className="col-span-12 p-4 text-center text-muted-foreground text-sm">
+                        <div className="grid grid-cols-13 bg-cream/50">
+                          <div className="col-span-13 p-4 text-center text-muted-foreground text-sm">
                             No items in this category
                           </div>
                         </div>
@@ -751,8 +775,11 @@ export const ProjectDetailPage = () => {
                         categoryItems.map((item, idx) => {
                           const itemInstallments = allInstallments[item.id] || [];
                           const progress = calculateProgress(item);
+                          const costPercentage = totalRealized > 0 
+                            ? ((item.realization / totalRealized) * 100).toFixed(1) 
+                            : 0;
                           
-                          // Get installments sorted by date for DP, Term 2, Term 3
+                          // Get installments sorted by date for DP, Term 2
                           const sortedInstallments = [...itemInstallments].sort((a, b) => 
                             new Date(a.due_date) - new Date(b.due_date)
                           );
@@ -760,7 +787,7 @@ export const ProjectDetailPage = () => {
                           return (
                             <div 
                               key={item.id}
-                              className={`grid grid-cols-12 border-b border-warm-grey text-sm ${idx % 2 === 0 ? 'bg-white' : 'bg-cream/30'}`}
+                              className={`grid grid-cols-13 border-b border-warm-grey text-sm ${idx % 2 === 0 ? 'bg-white' : 'bg-cream/30'}`}
                               data-testid={`table-item-${item.id}`}
                             >
                               {/* Detail */}
@@ -811,6 +838,11 @@ export const ProjectDetailPage = () => {
                                 <span className="font-medium text-imperial">{formatCurrencyShort(item.realization)}</span>
                               </div>
                               
+                              {/* Cost % */}
+                              <div className="col-span-1 p-3 border-r border-warm-grey text-center flex items-center justify-center">
+                                <span className="font-medium text-orange-600">{costPercentage}%</span>
+                              </div>
+                              
                               {/* DP (First Installment) */}
                               <div className="col-span-1 p-3 border-r border-warm-grey text-center flex items-center justify-center">
                                 {sortedInstallments[0] ? (
@@ -829,15 +861,6 @@ export const ProjectDetailPage = () => {
                                 ) : <span className="text-muted-foreground">-</span>}
                               </div>
                               
-                              {/* Term 3 */}
-                              <div className="col-span-1 p-3 border-r border-warm-grey text-center flex items-center justify-center">
-                                {sortedInstallments[2] ? (
-                                  <span className={sortedInstallments[2].status === 'Paid' ? 'text-green-600' : 'text-muted-foreground'}>
-                                    {formatCurrencyShort(sortedInstallments[2].amount)}
-                                  </span>
-                                ) : <span className="text-muted-foreground">-</span>}
-                              </div>
-                              
                               {/* Actions */}
                               <div className="col-span-1 p-3 flex items-center justify-center gap-1">
                                 <Button 
@@ -849,27 +872,27 @@ export const ProjectDetailPage = () => {
                                 >
                                   <CreditCard className="w-4 h-4" />
                                 </Button>
-                                {isLeader() && (
-                                  <>
-                                    <Button 
-                                      variant="ghost" 
-                                      size="icon"
-                                      className="h-7 w-7"
-                                      onClick={() => openItemModal(item)}
-                                      data-testid={`table-edit-${item.id}`}
-                                    >
-                                      <Edit className="w-4 h-4" />
-                                    </Button>
-                                    <Button 
-                                      variant="ghost" 
-                                      size="icon"
-                                      className="h-7 w-7 text-destructive hover:bg-destructive/10"
-                                      onClick={() => setDeleteItemId(item.id)}
-                                      data-testid={`table-delete-${item.id}`}
-                                    >
-                                      <Trash2 className="w-4 h-4" />
-                                    </Button>
-                                  </>
+                                {canClientEdit() && (
+                                  <Button 
+                                    variant="ghost" 
+                                    size="icon"
+                                    className="h-7 w-7"
+                                    onClick={() => openItemModal(item)}
+                                    data-testid={`table-edit-${item.id}`}
+                                  >
+                                    <Edit className="w-4 h-4" />
+                                  </Button>
+                                )}
+                                {canDelete() && (
+                                  <Button 
+                                    variant="ghost" 
+                                    size="icon"
+                                    className="h-7 w-7 text-destructive hover:bg-destructive/10"
+                                    onClick={() => setDeleteItemId(item.id)}
+                                    data-testid={`table-delete-${item.id}`}
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </Button>
                                 )}
                               </div>
                             </div>
@@ -1094,7 +1117,7 @@ export const ProjectDetailPage = () => {
                           <Eye className="w-4 h-4" />
                         </Button>
                       )}
-                      {isLeader() && inst.status === 'Unpaid' && (
+                      {canClientEdit() && inst.status === 'Unpaid' && (
                         <>
                           <label className="cursor-pointer">
                             <input
@@ -1122,7 +1145,7 @@ export const ProjectDetailPage = () => {
                           </Button>
                         </>
                       )}
-                      {isLeader() && (
+                      {canDelete() && (
                         <Button
                           variant="outline"
                           size="icon"
@@ -1139,8 +1162,8 @@ export const ProjectDetailPage = () => {
               </div>
             )}
 
-            {/* Add Installment Form (Leader only) */}
-            {isLeader() && (
+            {/* Add Installment Form */}
+            {canClientEdit() && (
               <div className="border-t border-warm-grey pt-4">
                 <h4 className="font-medium mb-3">{editingInstallment ? 'Edit Installment' : 'Add Installment'}</h4>
                 <div className="grid grid-cols-3 gap-4">

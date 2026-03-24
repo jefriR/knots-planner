@@ -10,7 +10,7 @@ import json
 from datetime import datetime, timedelta
 
 class WeddingCRMTester:
-    def __init__(self, base_url="https://knots-planner-pro.preview.emergentagent.com/api"):
+    def __init__(self, base_url="https://wedding-finance-hub-1.preview.emergentagent.com/api"):
         self.base_url = base_url
         self.token = None
         self.leader_user = None

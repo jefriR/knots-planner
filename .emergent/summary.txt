@@ -1,0 +1,130 @@
+<analysis>**original_problem_statement:** 
+Build a Wedding Finance Management System (Knots Wedding Organizer CRM) with two access levels: Leader (Super Admin) and Client (Read-only for their specific project). The app requires a luxury minimalist UI (#FDFBF6, #8B0000, #D4AF37), JWT Auth, an RSVP management module, dynamic table/card views for budget tracking, automated email reminders (Cron job), and PDF export generation. 
+*PRODUCT REQUIREMENTS:* 
+- Master data management for projects, categories, and installments.
+- RSVP module (Invitations and Guest tracking) with Client vs Leader POV.
+- Event Category logic: Wedding Planner restricts clients to view-only, other categories allow client insert/update.
+- Smart Client POV: Hide dashboard, conditionally show Projects/Invitations menus based on client email registry, and auto-redirect clients to their specific project details.
+
+**User's preferred language**: English
+*(INSTRUCTION: Next agent MUST respond in English)*
+
+**what currently exists?** 
+A functional full-stack CRM with FastAPI, React, and MongoDB. The app includes JWT Authentication, Leader/Client role-based access, full CRUD for Projects, Categories, and Installments. It features an RSVP module (, ), a dynamic Table/Card budget view with an Agreed Cost % column, and complex permission logic based on the event_category type.
+
+**Last working item**: 
+- **Last item agent was working**: Implementing the strict Client POV logic (hiding the Dashboard, conditionally showing Projects/Invitations menus based on email matches, and redirecting clients directly to their project ID). Agent had just updated  to return  flags and updated  and  before execution stopped.
+- **Status**: IN PROGRESS
+- **Agent Testing Done**: N
+- **Which testing method agent to use?**: Frontend testing agent + screenshot tool to verify client UI state.
+- **User Testing Done**: N
+
+**All Pending/In progress Issue list**: 
+Issue 1: Client POV Menu Visibility & Direct Redirect (P0)
+- **Attempted fixes**: Agent modified  to include  boolean flags and updated  / . Did not finish implementing the specific redirection logic from  to .
+- **Next debug checklist**: Check , , and  to ensure clients are redirected directly to their specific project ID instead of viewing a projects list. Ensure Dashboard is completely hidden for the  role.
+- **Why fix this issue and what will be achieved with the fix?**: Completes the user's explicit request to customize the Client POV, preventing clients from accessing restricted overview pages.
+- **Status**: IN PROGRESS
+- **Is recurring issue?**: N
+- **Should Test frontend/backend/both after fix?**: Both (Frontend UI tests + Backend auth check)
+- **Blocked on other issue**: None
+
+**In progress Task List**: 
+Task 1: Smart Client Menu & Routing (P0)
+- **Where to resume**: Review the newly added  state in  and the UI logic in . Implement the redirect from the Sidebar directly to the project detail page.
+- **What will be achieved with this?**: Client will only see menus for modules they are registered to (Projects and/or Invitations).
+- **Status**: IN PROGRESS
+- **Should Test frontend/backend/both after fix?**: Frontend
+- **Blocked on something**: None
+
+**Upcoming and Future Tasks**:
+- Task 1: Complete PDF Export (Project Summary) - Ensure ReportLab PDF includes actual logic for Over Budget, Under Budget, and Suitable (P1).
+- Task 2: Implement Cron Job execution -  endpoint exists but needs an actual scheduler/cron setup to trigger daily (P1).
+- Task 3: Setup System Logs Menu - Ensure there is a UI menu for Leaders to monitor success/failure logs of the cron run (P2).
+
+**Completed work in this session**:
+- Initial application setup & JWT Authentication (DONE)
+- RSVP Module (invitations & sangjit_rsvps) (DONE)
+- Budget Table View with collapsible categories & Cost % calculation (DONE)
+- Event Category (Wedding Planner) permission logic for clients (DONE)
+
+**Earlier issues found/mentioned but not fixed**:
+None
+
+**Known issue recurrence from previous fork**:
+- Issue recurrence in previous fork: N/A (Initial run)
+- Recurrence count: 0
+- Status: NOT STARTED
+
+**Code Architecture**:
+
+
+**Key Technical Concepts**:
+React, Tailwind CSS, Shadcn UI, FastAPI, MongoDB (Motor), JWT Authentication, ReportLab (PDF generation).
+
+**key DB schema**:
+- : id, email, role, password_hash
+- : id, bride_name, groom_name, event_category, client_email
+- : id, project_id, category_id, name, estimated_budget, status
+- : id, budget_item_id, amount, due_date, status
+- : id, bride_groom_name, client_email, sangjit_date
+- : id, invitation_id, guest_name, status, no_table
+
+**changes in tech stack**:
+- User requested MySQL initially, but agreed to use MongoDB for current preview development. Models are structured in a way that allows future DB migration.
+
+**All files of reference**:
+-  (Updated for client menu visibility)
+-  (Updated for client access flags)
+-  (Contains all core backend logic and endpoints)
+-  (Updated for table view and client permissions)
+
+**Areas that need refactoring**:
+ has grown very large (>1400 lines). Optional refactoring to split into smaller routers if it grows further.
+
+**key api endpoints**:
+-  (Returns user info + client_access flags)
+- 
+- 
+- 
+
+**Critical Info for New Agent**:
+- **Client Permissions**: If a project's  is Wedding Planner, clients are strictly view-only for budget items. Otherwise, they can insert/update (but not delete).
+- **Client Menu Logic**: Clients should only see Projects in the sidebar if their email exists in the  collection, and Invitations only if their email exists in . Dashboard should be entirely hidden from clients.
+- **Testing Accounts**: Leader ( / ), Test Client ( / ).
+
+**documents and test reports created in this job**:
+- 
+- 
+- 
+
+**Last 10 User Messages and any pending HUMAN messages**:
+- *User message 5*: Requests adding event category to projects. Clients can view-only if Wedding Planner, otherwise insert/update allowed. Add Agreed Cost % column. Create dummy client email to test. (COMPLETED)
+- *User message 6 (LATEST)*: Tests client POV. Requests: No dashboard menu for clients, clicking project menu directly redirects to their specific project URL (e.g. ), and smart visibility where Projects or Invitations menus only show up if the client email is actually registered in those respective modules. (PENDING/IN PROGRESS)
+
+**Project Health Check**:
+Healthy (No broken features, currently mid-implementation of a UI routing requirement).
+
+**3rd Party Integrations**:
+None currently utilizing API keys. SMTP placeholder exists in .
+
+**Testing status**:
+- Testing agent used after significant changes: YES
+- Troubleshoot agent used after agent stuck in loop: NO
+- Test files created: , 
+- Known regressions: None
+
+**Credentials to test flow**:
+- Leader:  / 
+- Client:  / 
+
+**What agent forgot to execute**:
+The agent did not yet implement the specific  redirection logic in the frontend when the client clicks the Projects menu item. It only added the backend boolean flags before the workflow stopped.
+
+**Debugging checklist for current issue**
+Issue: Client POV Menu Visibility & Routing
+Frontend files to check: 
+-  (Verify Sidebar links map directly to the project ID if role is client)
+-  (Consider protecting or redirecting this route for client roles)
+Backend files to check: 
+-  (Verify  correctly returns the client's  to allow immediate frontend redirection)</analysis>
