@@ -106,7 +106,6 @@ export const ProjectDetailPage = () => {
   const [itemForm, setItemForm] = useState({
     category_id: '',
     subcategory_id: '',
-    item_name: '',
     vendor_name: '',
     estimated_budget: '',
     realization: '',
@@ -209,7 +208,6 @@ export const ProjectDetailPage = () => {
       setItemForm({
         category_id: item.category_id,
         subcategory_id: item.subcategory_id || '',
-        item_name: item.item_name,
         vendor_name: item.vendor_name || '',
         estimated_budget: item.estimated_budget.toString(),
         realization: item.realization.toString(),
@@ -226,7 +224,6 @@ export const ProjectDetailPage = () => {
       setItemForm({
         category_id: '',
         subcategory_id: '',
-        item_name: '',
         vendor_name: '',
         estimated_budget: '',
         realization: '',
@@ -241,8 +238,8 @@ export const ProjectDetailPage = () => {
   };
 
   const handleSaveItem = async () => {
-    if (!itemForm.category_id || !itemForm.item_name || !itemForm.estimated_budget) {
-      toast.error('Please fill required fields');
+    if (!itemForm.category_id) {
+      toast.error('Please select a category');
       return;
     }
     
@@ -250,7 +247,8 @@ export const ProjectDetailPage = () => {
       const data = {
         ...itemForm,
         project_id: id,
-        estimated_budget: parseFloat(itemForm.estimated_budget),
+        item_name: '',
+        estimated_budget: parseFloat(itemForm.estimated_budget) || 0,
         realization: parseFloat(itemForm.realization) || 0
       };
       
@@ -642,7 +640,9 @@ export const ProjectDetailPage = () => {
               <CardHeader className="pb-2">
                 <div className="flex items-start justify-between">
                   <div>
-                    <CardTitle className="font-heading text-lg">{item.item_name}</CardTitle>
+                    <CardTitle className="font-heading text-lg">
+                      {item.subcategory_name || item.category_name}
+                    </CardTitle>
                     <p className="font-body text-sm text-muted-foreground">{item.vendor_name || '-'}</p>
                   </div>
                   <Badge className={`${getStatusBadge(item.status)} border`}>
@@ -652,7 +652,7 @@ export const ProjectDetailPage = () => {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="text-xs text-muted-foreground font-body uppercase tracking-wide">
-                  {item.category_name} {item.subcategory_name && `/ ${item.subcategory_name}`}
+                  {item.category_name}
                 </div>
                 
                 <div className="space-y-2">
@@ -792,10 +792,9 @@ export const ProjectDetailPage = () => {
                             >
                               {/* Detail */}
                               <div className="col-span-2 p-3 border-r border-warm-grey">
-                                <p className="font-medium text-foreground">{item.item_name}</p>
-                                {item.subcategory_name && (
-                                  <p className="text-xs text-muted-foreground">{item.subcategory_name}</p>
-                                )}
+                                <p className="font-medium text-foreground">
+                                  {item.subcategory_name || item.category_name}
+                                </p>
                               </div>
                               
                               {/* Start Date */}
@@ -956,16 +955,6 @@ export const ProjectDetailPage = () => {
             </div>
             
             <div className="space-y-2">
-              <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Item Name *</Label>
-              <Input
-                value={itemForm.item_name}
-                onChange={(e) => setItemForm({ ...itemForm, item_name: e.target.value })}
-                placeholder="e.g., Wedding Dress"
-                data-testid="item-name-input"
-              />
-            </div>
-            
-            <div className="space-y-2">
               <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Vendor Name</Label>
               <Input
                 value={itemForm.vendor_name}
@@ -1061,7 +1050,7 @@ export const ProjectDetailPage = () => {
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-heading text-xl">
-              Installments - {selectedBudgetItem?.item_name}
+              Installments - {selectedBudgetItem?.subcategory_name || selectedBudgetItem?.category_name}
             </DialogTitle>
           </DialogHeader>
           

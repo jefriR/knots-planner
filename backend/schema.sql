@@ -49,7 +49,7 @@ CREATE TABLE projects (
     target_budget DOUBLE NOT NULL DEFAULT 0,
     event_category VARCHAR(100) NOT NULL DEFAULT 'Wedding Planner',
     notes TEXT DEFAULT '',
-    status VARCHAR(50) NOT NULL DEFAULT 'Active',
+    status INT NOT NULL DEFAULT 0 COMMENT '0=Active, 1=Finish, 2=Pending',
     created_at VARCHAR(50) NOT NULL,
     INDEX idx_projects_bride_email (bride_email),
     INDEX idx_projects_groom_email (groom_email),
@@ -100,6 +100,7 @@ CREATE TABLE invitation_projects (
     sangjit_date VARCHAR(50) NOT NULL,
     sangjit_place VARCHAR(500) NOT NULL,
     target_pax INT NOT NULL DEFAULT 0,
+    status INT NOT NULL DEFAULT 0 COMMENT '0=Active, 1=Finish, 2=Pending',
     created_at VARCHAR(50) NOT NULL,
     INDEX idx_invitation_client_email (client_email)
 ) ENGINE=InnoDB;

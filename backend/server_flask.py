@@ -147,7 +147,7 @@ class Project(db.Model):
     target_budget = db.Column(db.Float, nullable=False, default=0)
     event_category = db.Column(db.String(100), nullable=False, default='Wedding Planner')
     notes = db.Column(db.Text, default='')
-    status = db.Column(db.String(50), nullable=False, default='Active')
+    status = db.Column(db.Integer, nullable=False, default=0)  # 0=Active, 1=Finish, 2=Pending
     created_at = db.Column(db.String(50), nullable=False)
 
     def to_dict(self, total_estimated=0, total_realized=0):
@@ -241,6 +241,7 @@ class InvitationProject(db.Model):
     sangjit_date = db.Column(db.String(50), nullable=False)
     sangjit_place = db.Column(db.String(500), nullable=False)
     target_pax = db.Column(db.Integer, nullable=False, default=0)
+    status = db.Column(db.Integer, nullable=False, default=0)  # 0=Active, 1=Finish, 2=Pending
     created_at = db.Column(db.String(50), nullable=False)
 
     def to_dict(self, total_rsvp=0, total_attending=0):
@@ -251,6 +252,7 @@ class InvitationProject(db.Model):
             'sangjit_date': self.sangjit_date,
             'sangjit_place': self.sangjit_place,
             'target_pax': self.target_pax,
+            'status': self.status,
             'created_at': self.created_at,
             'total_rsvp': total_rsvp,
             'total_attending': total_attending
@@ -462,6 +464,19 @@ def login():
     if not user or not verify_password(data['password'], user.password_hash):
         return jsonify({"detail": "Invalid credentials"}), 401
 
+    # Client login restriction: only allow if at least one active project/invitation
+    if user.role == 'client':
+        email = user.email
+        active_project = Project.query.filter(
+            or_(Project.bride_email == email, Project.groom_email == email),
+            Project.status == 0
+        ).first()
+        active_invitation = InvitationProject.query.filter_by(
+            client_email=email, status=0
+        ).first()
+        if not active_project and not active_invitation:
+            return jsonify({"detail": "Your project access is currently inactive. Please contact your wedding planner."}), 403
+
     # Log login
     log_entry = LoginLog(
         id=str(uuid.uuid4()),
@@ -494,7 +509,7 @@ def get_me(user):
 @api.route('/auth/client-access', methods=['GET'])
 @require_auth
 def get_client_access(user):
-    """Get what menus a client has access to based on their email registration"""
+    """Get what menus a client has access to based on their email registration (only active status=0)"""
     if user.role == 'leader':
         return jsonify({
             "has_projects": True,
@@ -505,14 +520,15 @@ def get_client_access(user):
 
     email = user.email
 
-    # Check projects where client email is bride or groom
+    # Check active projects where client email is bride or groom
     projects = Project.query.filter(
-        or_(Project.bride_email == email, Project.groom_email == email)
+        or_(Project.bride_email == email, Project.groom_email == email),
+        Project.status == 0
     ).all()
     projects_list = [{"id": p.id, "bride_name": p.bride_name, "groom_name": p.groom_name} for p in projects]
 
-    # Check invitations where client email is registered
-    invitations = InvitationProject.query.filter_by(client_email=email).all()
+    # Check active invitations where client email is registered
+    invitations = InvitationProject.query.filter_by(client_email=email, status=0).all()
     invitations_list = [{"id": i.id, "bride_groom_name": i.bride_groom_name} for i in invitations]
 
     return jsonify({
@@ -779,7 +795,7 @@ def create_project(user):
         target_budget=data['target_budget'],
         event_category=data.get('event_category', 'Wedding Planner'),
         notes=data.get('notes', ''),
-        status='Active',
+        status=data.get('status', 0),
         created_at=get_jakarta_now().isoformat()
     )
     db.session.add(project)
@@ -826,6 +842,29 @@ def create_project(user):
             """
             send_email(email, "Welcome to Knots Wedding Organizer!", html_body)
 
+    # Auto-generate budget items from all categories and subcategories
+    all_categories = Category.query.all()
+    for cat in all_categories:
+        all_subs = Subcategory.query.filter_by(category_id=cat.id).all()
+        for sub in all_subs:
+            budget_item = BudgetItem(
+                id=str(uuid.uuid4()),
+                project_id=project.id,
+                category_id=cat.id,
+                subcategory_id=sub.id,
+                item_name='',
+                vendor_name='',
+                estimated_budget=0,
+                realization=0,
+                status='Screening',
+                timeline_start='',
+                timeline_end='',
+                notes='',
+                created_at=get_jakarta_now().isoformat()
+            )
+            db.session.add(budget_item)
+    db.session.commit()
+
     return jsonify(project.to_dict(total_estimated=0, total_realized=0))
 
 
@@ -846,6 +885,7 @@ def update_project(user, project_id):
     project.target_budget = data['target_budget']
     project.event_category = data.get('event_category', 'Wedding Planner')
     project.notes = data.get('notes', '')
+    project.status = data.get('status', 0)
     db.session.commit()
 
     total_est, total_real = calc_project_totals(project.id)
@@ -1388,6 +1428,7 @@ def create_invitation_project(user):
         sangjit_date=data['sangjit_date'],
         sangjit_place=data['sangjit_place'],
         target_pax=data['target_pax'],
+        status=data.get('status', 0),
         created_at=get_jakarta_now().isoformat()
     )
     db.session.add(project)
@@ -1408,6 +1449,7 @@ def update_invitation_project(user, invitation_id):
     project.sangjit_date = data['sangjit_date']
     project.sangjit_place = data['sangjit_place']
     project.target_pax = data['target_pax']
+    project.status = data.get('status', 0)
     db.session.commit()
 
     total_rsvp, total_attending = calc_invitation_stats(project.id)
@@ -1582,29 +1624,40 @@ def init_default_data():
             db.session.commit()
             logger.info("Default test client account created: client@knots.com / client123")
 
-        # Default categories
+        # Default categories and subcategories
         cat_count = Category.query.count()
         if cat_count == 0:
-            default_categories = [
-                {"name": "Bride", "description": "Bride related items"},
-                {"name": "Groom", "description": "Groom related items"},
-                {"name": "Family", "description": "Family related items"},
-                {"name": "Venue", "description": "Venue and decoration"},
-                {"name": "Catering", "description": "Food and beverages"},
-                {"name": "Photography", "description": "Photo and video"},
-                {"name": "Entertainment", "description": "Music and entertainment"},
-                {"name": "Others", "description": "Miscellaneous items"}
-            ]
-            for cat in default_categories:
+            default_data = {
+                "BRIDE": ["Wedding Gown", "MUA + Hairstylist", "Hairpiece", "Heels", "Robe", "Hand Bouquet"],
+                "GROOM": ["Suit + Shirt + Trousers + Tie", "Shoe", "Belt", "Parfum", "Hairstylist", "Corsage"],
+                "HOLY MATRIMONY": ["Place", "Holy Matrimony Decoration", "Persembahan", "Choir", "Stipendium"],
+                "RECEPTION": ["Venue", "Catering", "Venue + Catering", "Reception Decoration", "Lighting", "Entertainment", "Master of Ceremony (MC)", "Wedding Cake", "Invitation", "E-Invitation", "E-Guest Book", "Usher", "Guest Star", "LED Screen", "Souvenir"],
+                "MOM OF GROOM": ["Morning Dress", "Night Dress", "Shoe"],
+                "SISTER OF GROOM": ["Morning Dress", "Night Dress", "Shoe"],
+                "FATHER OF GROOM": ["Suit + Shirt + Trousers + Tie", "Shoe", "Belt", "Hairstylist"],
+                "BROTHER OF GROOM": ["Suit + Shirt + Trousers + Tie", "Shoe", "Belt", "Hairstylist"],
+                "OTHERS": ["Wedding Car", "Photographer + Videographer", "Candid Photographer", "Wedding Content Creator (WCC)"]
+            }
+            for cat_name, subcats in default_data.items():
+                cat_id = str(uuid.uuid4())
                 category = Category(
-                    id=str(uuid.uuid4()),
-                    name=cat['name'],
-                    description=cat['description'],
+                    id=cat_id,
+                    name=cat_name,
+                    description=f"{cat_name} related items",
                     created_at=get_jakarta_now().isoformat()
                 )
                 db.session.add(category)
+                for sub_name in subcats:
+                    subcategory = Subcategory(
+                        id=str(uuid.uuid4()),
+                        category_id=cat_id,
+                        name=sub_name,
+                        description='',
+                        created_at=get_jakarta_now().isoformat()
+                    )
+                    db.session.add(subcategory)
             db.session.commit()
-            logger.info("Default categories created")
+            logger.info("Default categories and subcategories created")
 
 
 if __name__ == '__main__':

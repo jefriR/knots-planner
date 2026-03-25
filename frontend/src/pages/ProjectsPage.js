@@ -5,6 +5,13 @@ import { getProjects, deleteProject } from '../lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../components/ui/select';
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -28,12 +35,20 @@ import {
 import { Input } from '../components/ui/input';
 import { toast } from 'sonner';
 
+const STATUS_MAP = { 0: 'Active', 1: 'Finish', 2: 'Pending' };
+const STATUS_STYLES = {
+  0: 'bg-green-50 text-green-700 border border-green-200',
+  1: 'bg-blue-50 text-blue-700 border border-blue-200',
+  2: 'bg-amber-50 text-amber-700 border border-amber-200'
+};
+
 export const ProjectsPage = () => {
   const { isLeader } = useAuth();
   const navigate = useNavigate();
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [deleteId, setDeleteId] = useState(null);
 
   useEffect(() => {
@@ -81,11 +96,13 @@ export const ProjectsPage = () => {
     });
   };
 
-  const filteredProjects = projects.filter(p => 
-    p.bride_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    p.groom_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    p.location.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredProjects = projects.filter(p => {
+    const matchesSearch = p.bride_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      p.groom_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      p.location.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesStatus = statusFilter === 'all' || p.status === parseInt(statusFilter);
+    return matchesSearch && matchesStatus;
+  });
 
   if (loading) {
     return (
@@ -117,16 +134,29 @@ export const ProjectsPage = () => {
         )}
       </div>
 
-      {/* Search */}
-      <div className="relative max-w-md">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-        <Input
-          placeholder="Search projects..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="pl-10 h-12 bg-white border-warm-grey"
-          data-testid="search-projects"
-        />
+      {/* Search & Filter */}
+      <div className="flex flex-col md:flex-row gap-4">
+        <div className="relative flex-1 max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+          <Input
+            placeholder="Search projects..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="pl-10 h-12 bg-white border-warm-grey"
+            data-testid="search-projects"
+          />
+        </div>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="h-12 w-40 bg-white border-warm-grey" data-testid="status-filter">
+            <SelectValue placeholder="Filter status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Status</SelectItem>
+            <SelectItem value="0">Active</SelectItem>
+            <SelectItem value="1">Finish</SelectItem>
+            <SelectItem value="2">Pending</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Projects Grid */}
@@ -152,12 +182,10 @@ export const ProjectsPage = () => {
                   <CardTitle className="font-heading text-lg text-foreground">
                     {project.bride_name} & {project.groom_name}
                   </CardTitle>
-                  <span className={`px-2 py-1 text-xs font-medium rounded-full ${
-                    project.status === 'Active' 
-                      ? 'bg-green-50 text-green-700 border border-green-200'
-                      : 'bg-gray-50 text-gray-700 border border-gray-200'
-                  }`}>
-                    {project.status}
+                  <span className={`px-2 py-1 text-xs font-medium rounded-full ${STATUS_STYLES[project.status] || STATUS_STYLES[0]}`}
+                    data-testid={`project-status-${project.id}`}
+                  >
+                    {STATUS_MAP[project.status] || 'Active'}
                   </span>
                 </div>
               </CardHeader>

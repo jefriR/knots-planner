@@ -20,6 +20,13 @@ import {
   DialogFooter,
 } from '../components/ui/dialog';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../components/ui/select';
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -44,6 +51,13 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
+const STATUS_MAP = { 0: 'Active', 1: 'Finish', 2: 'Pending' };
+const STATUS_STYLES = {
+  0: 'bg-green-50 text-green-700 border border-green-200',
+  1: 'bg-blue-50 text-blue-700 border border-blue-200',
+  2: 'bg-amber-50 text-amber-700 border border-amber-200'
+};
+
 export const InvitationsPage = () => {
   const navigate = useNavigate();
   const { isLeader } = useAuth();
@@ -51,6 +65,7 @@ export const InvitationsPage = () => {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
   
   // Modal states
   const [showModal, setShowModal] = useState(false);
@@ -60,7 +75,8 @@ export const InvitationsPage = () => {
     client_email: '',
     sangjit_date: '',
     sangjit_place: '',
-    target_pax: ''
+    target_pax: '',
+    status: 0
   });
   
   // Delete confirmation
@@ -89,7 +105,8 @@ export const InvitationsPage = () => {
         client_email: project.client_email,
         sangjit_date: project.sangjit_date,
         sangjit_place: project.sangjit_place,
-        target_pax: project.target_pax.toString()
+        target_pax: project.target_pax.toString(),
+        status: project.status !== undefined ? project.status : 0
       });
     } else {
       setEditing(null);
@@ -98,7 +115,8 @@ export const InvitationsPage = () => {
         client_email: '',
         sangjit_date: '',
         sangjit_place: '',
-        target_pax: ''
+        target_pax: '',
+        status: 0
       });
     }
     setShowModal(true);
@@ -114,7 +132,8 @@ export const InvitationsPage = () => {
     try {
       const data = {
         ...form,
-        target_pax: parseInt(form.target_pax)
+        target_pax: parseInt(form.target_pax),
+        status: parseInt(form.status)
       };
 
       if (editing) {
@@ -153,11 +172,13 @@ export const InvitationsPage = () => {
     });
   };
 
-  const filteredProjects = projects.filter(p => 
-    p.bride_groom_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    p.client_email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    p.sangjit_place.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredProjects = projects.filter(p => {
+    const matchesSearch = p.bride_groom_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      p.client_email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      p.sangjit_place.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesStatus = statusFilter === 'all' || p.status === parseInt(statusFilter);
+    return matchesSearch && matchesStatus;
+  });
 
   if (loading) {
     return (
@@ -189,16 +210,29 @@ export const InvitationsPage = () => {
         )}
       </div>
 
-      {/* Search */}
-      <div className="relative max-w-md">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-        <Input
-          placeholder="Search invitations..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="pl-10 h-12 bg-white border-warm-grey"
-          data-testid="search-invitations"
-        />
+      {/* Search & Filter */}
+      <div className="flex flex-col md:flex-row gap-4">
+        <div className="relative flex-1 max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+          <Input
+            placeholder="Search invitations..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="pl-10 h-12 bg-white border-warm-grey"
+            data-testid="search-invitations"
+          />
+        </div>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="h-12 w-40 bg-white border-warm-grey" data-testid="invitation-status-filter">
+            <SelectValue placeholder="Filter status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Status</SelectItem>
+            <SelectItem value="0">Active</SelectItem>
+            <SelectItem value="1">Finish</SelectItem>
+            <SelectItem value="2">Pending</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Projects Grid */}
@@ -233,6 +267,9 @@ export const InvitationsPage = () => {
                     <Heart className="w-5 h-5 text-imperial" />
                     {project.bride_groom_name}
                   </CardTitle>
+                  <span className={`px-2 py-1 text-xs font-medium rounded-full ${STATUS_STYLES[project.status] || STATUS_STYLES[0]}`}>
+                    {STATUS_MAP[project.status] || 'Active'}
+                  </span>
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -369,6 +406,24 @@ export const InvitationsPage = () => {
                 placeholder="e.g., 100"
                 data-testid="target-pax-input"
               />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                Status
+              </Label>
+              <Select 
+                value={form.status.toString()} 
+                onValueChange={(value) => setForm({ ...form, status: parseInt(value) })}
+              >
+                <SelectTrigger data-testid="invitation-status-select">
+                  <SelectValue placeholder="Select status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="0">Active</SelectItem>
+                  <SelectItem value="1">Finish</SelectItem>
+                  <SelectItem value="2">Pending</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
           <DialogFooter>

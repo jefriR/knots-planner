@@ -26,6 +26,12 @@ const EVENT_CATEGORIES = [
   { value: 'Sangjit', label: 'Sangjit', description: 'Client can add/edit items' }
 ];
 
+const PROJECT_STATUSES = [
+  { value: 0, label: 'Active' },
+  { value: 1, label: 'Finish' },
+  { value: 2, label: 'Pending' }
+];
+
 export const ProjectFormPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -44,6 +50,7 @@ export const ProjectFormPage = () => {
     location: '',
     target_budget: '',
     event_category: 'Wedding Planner',
+    status: 0,
     notes: ''
   });
 
@@ -70,6 +77,7 @@ export const ProjectFormPage = () => {
         location: project.location,
         target_budget: project.target_budget.toString(),
         event_category: project.event_category || 'Wedding Planner',
+        status: project.status !== undefined ? project.status : 0,
         notes: project.notes || ''
       });
       if (project.wedding_date) {
@@ -96,7 +104,8 @@ export const ProjectFormPage = () => {
     try {
       const data = {
         ...formData,
-        target_budget: parseFloat(formData.target_budget)
+        target_budget: parseFloat(formData.target_budget),
+        status: parseInt(formData.status)
       };
       
       if (isEdit) {
@@ -272,34 +281,54 @@ export const ProjectFormPage = () => {
               />
             </div>
 
-            {/* Event Category */}
-            <div className="space-y-2">
-              <Label className="font-body text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                Event Category *
-              </Label>
-              <Select 
-                value={formData.event_category} 
-                onValueChange={(value) => setFormData({ ...formData, event_category: value })}
-              >
-                <SelectTrigger className="h-12 bg-white border-warm-grey" data-testid="event-category-select">
-                  <SelectValue placeholder="Select event category" />
-                </SelectTrigger>
-                <SelectContent>
-                  {EVENT_CATEGORIES.map(cat => (
-                    <SelectItem key={cat.value} value={cat.value}>
-                      <div>
-                        <span className="font-medium">{cat.label}</span>
-                        <p className="text-xs text-muted-foreground">{cat.description}</p>
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground mt-1">
-                {formData.event_category === 'Wedding Planner' 
-                  ? 'Client will have view-only access. Leader manages all data.'
-                  : 'Client can add and edit items (but cannot delete).'}
-              </p>
+            {/* Event Category & Status */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-2">
+                <Label className="font-body text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                  Event Category *
+                </Label>
+                <Select 
+                  value={formData.event_category} 
+                  onValueChange={(value) => setFormData({ ...formData, event_category: value })}
+                >
+                  <SelectTrigger className="h-12 bg-white border-warm-grey" data-testid="event-category-select">
+                    <SelectValue placeholder="Select event category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {EVENT_CATEGORIES.map(cat => (
+                      <SelectItem key={cat.value} value={cat.value}>
+                        <div>
+                          <span className="font-medium">{cat.label}</span>
+                          <p className="text-xs text-muted-foreground">{cat.description}</p>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {formData.event_category === 'Wedding Planner' 
+                    ? 'Client will have view-only access. Leader manages all data.'
+                    : 'Client can add and edit items (but cannot delete).'}
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label className="font-body text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                  Project Status *
+                </Label>
+                <Select 
+                  value={formData.status.toString()} 
+                  onValueChange={(value) => setFormData({ ...formData, status: parseInt(value) })}
+                >
+                  <SelectTrigger className="h-12 bg-white border-warm-grey" data-testid="project-status-select">
+                    <SelectValue placeholder="Select status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PROJECT_STATUSES.map(s => (
+                      <SelectItem key={s.value} value={s.value.toString()}>{s.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
 
             {/* Notes */}

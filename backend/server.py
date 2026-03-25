@@ -140,6 +140,7 @@ class ProjectCreate(BaseModel):
     target_budget: float
     event_category: str = "Wedding Planner"  # "Wedding Planner", "Wedding Organizer", "Sangjit"
     notes: Optional[str] = ""
+    status: Optional[int] = 0  # 0=Active, 1=Finish, 2=Pending
 
 class ProjectResponse(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -153,7 +154,7 @@ class ProjectResponse(BaseModel):
     target_budget: float
     event_category: Optional[str] = "Wedding Planner"
     notes: str
-    status: str
+    status: int = 0
     created_at: str
     total_estimated: Optional[float] = 0
     total_realized: Optional[float] = 0
@@ -162,9 +163,9 @@ class BudgetItemCreate(BaseModel):
     project_id: str
     category_id: str
     subcategory_id: Optional[str] = ""
-    item_name: str
+    item_name: Optional[str] = ""
     vendor_name: Optional[str] = ""
-    estimated_budget: float
+    estimated_budget: Optional[float] = 0
     realization: Optional[float] = 0
     status: str = "Screening"  # Screening, Deal, Progress, Done
     timeline_start: Optional[str] = ""
@@ -233,6 +234,7 @@ class InvitationProjectCreate(BaseModel):
     sangjit_date: str
     sangjit_place: str
     target_pax: int
+    status: Optional[int] = 0  # 0=Active, 1=Finish, 2=Pending
 
 class InvitationProjectResponse(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -242,6 +244,7 @@ class InvitationProjectResponse(BaseModel):
     sangjit_date: str
     sangjit_place: str
     target_pax: int
+    status: int = 0
     created_at: str
     total_rsvp: Optional[int] = 0
     total_attending: Optional[int] = 0
@@ -355,6 +358,20 @@ async def login(data: UserLogin, request: Request):
     if not user or not verify_password(data.password, user.get("password_hash", "")):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     
+    # Client login restriction: only allow if at least one active project/invitation
+    if user["role"] == "client":
+        email = user["email"]
+        active_project = await db.projects.find_one({
+            "$or": [{"bride_email": email}, {"groom_email": email}],
+            "status": 0
+        }, {"_id": 0, "id": 1})
+        active_invitation = await db.invitation_projects.find_one({
+            "client_email": email,
+            "status": 0
+        }, {"_id": 0, "id": 1})
+        if not active_project and not active_invitation:
+            raise HTTPException(status_code=403, detail="Your project access is currently inactive. Please contact your wedding planner.")
+    
     # Log login
     log_entry = {
         "id": str(uuid.uuid4()),
@@ -388,7 +405,7 @@ async def get_me(user: dict = Depends(get_current_user)):
 
 @api_router.get("/auth/client-access")
 async def get_client_access(user: dict = Depends(get_current_user)):
-    """Get what menus a client has access to based on their email registration"""
+    """Get what menus a client has access to based on their email registration (only active status=0)"""
     if user["role"] == "leader":
         return {
             "has_projects": True,
@@ -399,17 +416,19 @@ async def get_client_access(user: dict = Depends(get_current_user)):
     
     email = user["email"]
     
-    # Check projects where client email is bride or groom
+    # Check active projects where client email is bride or groom
     projects = await db.projects.find({
         "$or": [
             {"bride_email": email},
             {"groom_email": email}
-        ]
+        ],
+        "status": 0
     }, {"_id": 0, "id": 1, "bride_name": 1, "groom_name": 1}).to_list(100)
     
-    # Check invitations where client email is registered
+    # Check active invitations where client email is registered
     invitations = await db.invitation_projects.find({
-        "client_email": email
+        "client_email": email,
+        "status": 0
     }, {"_id": 0, "id": 1, "bride_groom_name": 1}).to_list(100)
     
     return {
@@ -639,7 +658,7 @@ async def create_project(data: ProjectCreate, user: dict = Depends(require_leade
         "target_budget": data.target_budget,
         "event_category": data.event_category,
         "notes": data.notes or "",
-        "status": "Active",
+        "status": data.status if data.status is not None else 0,
         "created_at": get_jakarta_now().isoformat()
     }
     await db.projects.insert_one(project)
@@ -685,6 +704,28 @@ async def create_project(data: ProjectCreate, user: dict = Depends(require_leade
             """
             send_email(email, "Welcome to Knots Wedding Organizer!", html_body)
     
+    # Auto-generate budget items from all categories and subcategories
+    all_categories = await db.categories.find({}, {"_id": 0}).to_list(1000)
+    for cat in all_categories:
+        all_subs = await db.subcategories.find({"category_id": cat["id"]}, {"_id": 0}).to_list(1000)
+        for sub in all_subs:
+            budget_item = {
+                "id": str(uuid.uuid4()),
+                "project_id": project["id"],
+                "category_id": cat["id"],
+                "subcategory_id": sub["id"],
+                "item_name": "",
+                "vendor_name": "",
+                "estimated_budget": 0,
+                "realization": 0,
+                "status": "Screening",
+                "timeline_start": "",
+                "timeline_end": "",
+                "notes": "",
+                "created_at": get_jakarta_now().isoformat()
+            }
+            await db.budget_items.insert_one(budget_item)
+    
     project["total_estimated"] = 0
     project["total_realized"] = 0
     return ProjectResponse(**project)
@@ -702,7 +743,8 @@ async def update_project(project_id: str, data: ProjectCreate, user: dict = Depe
             "location": data.location,
             "target_budget": data.target_budget,
             "event_category": data.event_category,
-            "notes": data.notes or ""
+            "notes": data.notes or "",
+            "status": data.status if data.status is not None else 0
         }}
     )
     if result.matched_count == 0:
@@ -1251,6 +1293,7 @@ async def create_invitation_project(data: InvitationProjectCreate, user: dict = 
         "sangjit_date": data.sangjit_date,
         "sangjit_place": data.sangjit_place,
         "target_pax": data.target_pax,
+        "status": data.status if data.status is not None else 0,
         "created_at": get_jakarta_now().isoformat()
     }
     await db.invitation_projects.insert_one(project)
@@ -1267,7 +1310,8 @@ async def update_invitation_project(invitation_id: str, data: InvitationProjectC
             "client_email": data.client_email,
             "sangjit_date": data.sangjit_date,
             "sangjit_place": data.sangjit_place,
-            "target_pax": data.target_pax
+            "target_pax": data.target_pax,
+            "status": data.status if data.status is not None else 0
         }}
     )
     if result.matched_count == 0:
@@ -1428,24 +1472,39 @@ async def init_default_leader():
         await db.users.insert_one(client_user)
         logger.info("Default test client account created: client@knots.com / client123")
     
-    # Create default categories if not exists
+    # Create default categories and subcategories if not exists
     cat_count = await db.categories.count_documents({})
     if cat_count == 0:
-        default_categories = [
-            {"name": "Bride", "description": "Bride related items"},
-            {"name": "Groom", "description": "Groom related items"},
-            {"name": "Family", "description": "Family related items"},
-            {"name": "Venue", "description": "Venue and decoration"},
-            {"name": "Catering", "description": "Food and beverages"},
-            {"name": "Photography", "description": "Photo and video"},
-            {"name": "Entertainment", "description": "Music and entertainment"},
-            {"name": "Others", "description": "Miscellaneous items"}
-        ]
-        for cat in default_categories:
-            cat["id"] = str(uuid.uuid4())
-            cat["created_at"] = get_jakarta_now().isoformat()
+        default_data = {
+            "BRIDE": ["Wedding Gown", "MUA + Hairstylist", "Hairpiece", "Heels", "Robe", "Hand Bouquet"],
+            "GROOM": ["Suit + Shirt + Trousers + Tie", "Shoe", "Belt", "Parfum", "Hairstylist", "Corsage"],
+            "HOLY MATRIMONY": ["Place", "Holy Matrimony Decoration", "Persembahan", "Choir", "Stipendium"],
+            "RECEPTION": ["Venue", "Catering", "Venue + Catering", "Reception Decoration", "Lighting", "Entertainment", "Master of Ceremony (MC)", "Wedding Cake", "Invitation", "E-Invitation", "E-Guest Book", "Usher", "Guest Star", "LED Screen", "Souvenir"],
+            "MOM OF GROOM": ["Morning Dress", "Night Dress", "Shoe"],
+            "SISTER OF GROOM": ["Morning Dress", "Night Dress", "Shoe"],
+            "FATHER OF GROOM": ["Suit + Shirt + Trousers + Tie", "Shoe", "Belt", "Hairstylist"],
+            "BROTHER OF GROOM": ["Suit + Shirt + Trousers + Tie", "Shoe", "Belt", "Hairstylist"],
+            "OTHERS": ["Wedding Car", "Photographer + Videographer", "Candid Photographer", "Wedding Content Creator (WCC)"]
+        }
+        for cat_name, subcategories in default_data.items():
+            cat_id = str(uuid.uuid4())
+            cat = {
+                "id": cat_id,
+                "name": cat_name,
+                "description": f"{cat_name} related items",
+                "created_at": get_jakarta_now().isoformat()
+            }
             await db.categories.insert_one(cat)
-        logger.info("Default categories created")
+            for sub_name in subcategories:
+                sub = {
+                    "id": str(uuid.uuid4()),
+                    "category_id": cat_id,
+                    "name": sub_name,
+                    "description": "",
+                    "created_at": get_jakarta_now().isoformat()
+                }
+                await db.subcategories.insert_one(sub)
+        logger.info("Default categories and subcategories created")
 
 # Include the router in the main app
 app.include_router(api_router)
