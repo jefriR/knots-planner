@@ -16,18 +16,6 @@ Build a "Wedding Finance Management System" for Knots Wedding Organizer with two
 1. **Leader (Super Admin)**: Full CRUD access to all features
 2. **Client (Bride/Groom)**: Read-only access to their specific project
 
-## Core Requirements (Static)
-1. Luxury Minimalist UI with brand colors (#FDFBF6, #8B0000, #D4AF37)
-2. KNOTS logo integration (login, sidebar, PDF reports)
-3. User & Project Management with auto-email onboarding
-4. Categories/Subcategories master data
-5. Finance Dashboard with card-based budget grid
-6. Installment tracking with payment proof uploads
-7. Cron job for payment reminders (H-3, H, H+3)
-8. PDF Export for project summaries
-9. Login logs and audit trails
-10. Role-based access control
-
 ## What's Been Implemented
 - [x] Complete backend API with all CRUD operations
 - [x] JWT authentication with login logging
@@ -44,9 +32,24 @@ Build a "Wedding Finance Management System" for Knots Wedding Organizer with two
 - [x] Event Category permission logic (Wedding Planner = view-only for clients)
 - [x] Agreed Cost % column in budget table view
 - [x] Smart Client POV (Dashboard hidden, menu visibility, direct redirect)
-- [x] **Flask + SQLAlchemy (MySQL) backend** — `server_flask.py` with identical API endpoints
-- [x] **MySQL schema** — `schema.sql` with all table definitions
-- [x] **Local setup guide** — `README_LOCAL_SETUP.md`
+- [x] Flask + SQLAlchemy (MySQL) backend — `server_flask.py`
+- [x] MySQL schema — `schema.sql`
+- [x] **Project/Invitation Status** (0=Active, 1=Finish, 2=Pending) with filter dropdowns
+- [x] **Client login restriction** — only active (status=0) projects allow login
+- [x] **Removed item_name** — budget items display subcategory name as title
+- [x] **Auto-generate budget items** on project creation (50 items from all category+subcategory combos)
+- [x] **Comprehensive categories seeded**: BRIDE, GROOM, HOLY MATRIMONY, RECEPTION, MOM OF GROOM, SISTER OF GROOM, FATHER OF GROOM, BROTHER OF GROOM, OTHERS (9 categories, 50 subcategories)
+
+## Categories & Subcategories
+1. BRIDE: Wedding Gown, MUA + Hairstylist, Hairpiece, Heels, Robe, Hand Bouquet
+2. GROOM: Suit + Shirt + Trousers + Tie, Shoe, Belt, Parfum, Hairstylist, Corsage
+3. HOLY MATRIMONY: Place, Holy Matrimony Decoration, Persembahan, Choir, Stipendium
+4. RECEPTION: Venue, Catering, Venue + Catering, Reception Decoration, Lighting, Entertainment, MC, Wedding Cake, Invitation, E-Invitation, E-Guest Book, Usher, Guest Star, LED Screen, Souvenir
+5. MOM OF GROOM: Morning Dress, Night Dress, Shoe
+6. SISTER OF GROOM: Morning Dress, Night Dress, Shoe
+7. FATHER OF GROOM: Suit + Shirt + Trousers + Tie, Shoe, Belt, Hairstylist
+8. BROTHER OF GROOM: Suit + Shirt + Trousers + Tie, Shoe, Belt, Hairstylist
+9. OTHERS: Wedding Car, Photographer + Videographer, Candid Photographer, Wedding Content Creator (WCC)
 
 ## Default Credentials
 - **Leader**: admin@knots.com / admin123
@@ -54,12 +57,11 @@ Build a "Wedding Finance Management System" for Knots Wedding Organizer with two
 
 ## Prioritized Backlog
 ### P1 (High Priority)
-- Complete PDF Export with Over Budget/Under Budget/Suitable logic
+- Finalize PDF Export with Over Budget/Under Budget/Suitable logic
 - Implement Cron Job scheduler (APScheduler) for daily reminders
 - Configure SMTP credentials for email functionality
 
 ### P2 (Medium)
 - System Logs UI for Leaders to monitor cron execution
-- Add more default subcategories
 - Enhance PDF report with logo image
 - Add bulk RSVP import (CSV)
